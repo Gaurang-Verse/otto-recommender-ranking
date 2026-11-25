@@ -1,0 +1,68 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "schemaVersion": 39,
+  "title": "OTTO Recommender — Serving Monitoring",
+  "tags": ["otto", "recommender"],
+  "time": {"from": "now-15m", "to": "now"},
+  "refresh": "10s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Request rate (req/s)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "rate(otto_recommend_requests_total[1m])", "legendFormat": "requests"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency p50 / p95 (s)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum(rate(otto_recommend_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p50"},
+        {"expr": "histogram_quantile(0.95, sum(rate(otto_recommend_latency_seconds_bucket[5m])) by (le))", "legendFormat": "p95"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Error rate (errors/s)",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "rate(otto_recommend_errors_total[5m])", "legendFormat": "errors"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Empty-recommendation rate (/s)",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 8},
+      "targets": [
+        {"expr": "rate(otto_recommend_empty_total[5m])", "legendFormat": "empty"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Per-stage p95 latency (s)",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(otto_stage_latency_seconds_bucket[5m])) by (le, stage))", "legendFormat": "{{stage}}"}
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Invalid input events (total)",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 16},
+      "targets": [
+        {"expr": "otto_invalid_events_total", "legendFormat": "invalid"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Top recommended items (popularity-drift signal)",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 16},
+      "targets": [
+        {"expr": "topk(5, sum by (aid) (rate(otto_recommended_items_total[5m])))", "legendFormat": "aid {{aid}}"}
+      ]
+    }
+  ]
+}
