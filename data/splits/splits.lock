@@ -1,0 +1,18 @@
+{
+  "boundaries": {
+    "test_boundary_ts": 1661916478065,
+    "val_boundary_ts": 1661830078065
+  },
+  "config": "config/fixture.yaml",
+  "counts": {
+    "test": 539,
+    "train": 3928,
+    "val": 533
+  },
+  "hashes": {
+    "test_sha256": "b2e32e5a69befafe1d14e6f0f73a4344c9bc4060e0c3acd62fdb5d70d26fba67",
+    "val_sha256": "a77be2e2f0804767622e318f0810383cee51a103eafefeb52f1fdb7aff62c73d"
+  },
+  "schema": 1,
+  "seed": 42
+}

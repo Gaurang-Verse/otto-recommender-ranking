@@ -1,0 +1,6 @@
+rung,recall@20_weighted,delta_vs_previous
+popularity,0.162942,
+covisitation,0.346691,0.183749
+covis+emb,0.37846,0.031769
++ranker,0.4871,0.10864
++extra_features,0.476263,-0.010837

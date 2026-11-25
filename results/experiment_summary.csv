@@ -1,0 +1,6 @@
+dataset,rung,recall@20_weighted,recall@20_clicks,recall@20_carts,recall@20_orders,mrr@20_clicks,mrr@20_carts,mrr@20_orders
+synthetic-fixture,popularity,0.162942,0.183827,0.177515,0.152174,0.273399,0.097744,0.076894
+synthetic-fixture,covisitation,0.346691,0.332615,0.349112,0.347826,0.272901,0.09244,0.082392
+synthetic-fixture,covis+emb,0.37846,0.360108,0.402367,0.369565,0.264071,0.089776,0.08105
+synthetic-fixture,+ranker,0.4871,0.426954,0.43787,0.521739,0.283236,0.120017,0.133696
+synthetic-fixture,+extra_features,0.476263,0.431267,0.443787,0.5,0.284694,0.13371,0.121161
