@@ -46,7 +46,14 @@ uv venv --python 3.11 .venv
 source .venv/bin/activate
 uv pip install -e ".[dev]"
 python -c "import faiss, gensim, lightgbm; print('deps ok')"
+
+# Apple Silicon only: make faiss, LightGBM and scikit-learn share ONE OpenMP runtime
+brew install libomp
+make fix-openmp          # links the .venv libomp copies to Homebrew's; prints each change
+make check-openmp        # expect: "OK: exactly one libomp loaded"
 ```
+Run `make fix-openmp` **again after any venv reinstall** (a reinstall restores the bundled
+copies). Why this is needed: see [OpenMP troubleshooting](#openmp-troubleshooting-apple-silicon).
 
 ## 7. (Optional) Prove it works on the synthetic fixture — no download needed
 ```bash
@@ -55,12 +62,19 @@ cat results/experiment_summary.csv       # labelled "synthetic-fixture"
 ```
 
 ## 8. Download the OTTO dataset (Kaggle)
-1. Create an API token: kaggle.com → Settings → **Create New Token** → downloads `kaggle.json`.
-2. Place it and secure it:
+1. Install the Kaggle client (the `data` extra pins `kaggle>=1.8` and `six`):
    ```bash
-   mkdir -p ~/.kaggle && mv ~/Downloads/kaggle.json ~/.kaggle/ && chmod 600 ~/.kaggle/kaggle.json
-   uv pip install kaggle
+   uv pip install -e ".[data]"
    ```
+2. Authenticate with **one** of the current methods (never paste a token into a chat or commit it):
+   - `kaggle auth login` (interactive)
+   - `export KAGGLE_API_TOKEN=<token>` (create the token at kaggle.com → Settings → API)
+   - put the token alone in `~/.kaggle/access_token`, then `chmod 600 ~/.kaggle/access_token`
+   - legacy: `~/.kaggle/kaggle.json` (`chmod 600`), or `KAGGLE_USERNAME` + `KAGGLE_KEY`
+
+   The new-style tokens need **kaggle CLI >= 1.8.0**. If `import kaggle` fails with
+   `No module named 'six'`: `uv pip install six` (observed with kaggle 2.2.5, which imports `six`
+   without declaring it). `scripts/fetch_data.py` prints the real exception and these options.
 3. Fetch the ready-to-use jsonl dataset:
    ```bash
    python -I scripts/fetch_data.py --dest data/raw --unzip
@@ -79,31 +93,53 @@ python -I scripts/validate_data.py --path data/raw/train.jsonl --sample 100000
 # expect: VALIDATION OK  with session/event/item counts
 ```
 
-## 11. Prepare the temporal splits (freezes splits.lock)
-```bash
-otto --config config/full.yaml split
-cat data/splits/splits.lock      # boundaries, counts, test sha256
-```
+## 11. Real-data runs: where the outputs go
+Real runs write to their **own** directories, so they can never overwrite the synthetic-fixture
+files:
 
-## 12. Train the models
-```bash
-otto --config config/full.yaml train
-# fits popularity + co-visitation + item2vec/FAISS + two LightGBM rankers; saves artifacts/
-# Tip: start with a smaller sample by editing data.sample_sessions in config/full.yaml if memory is tight.
-```
+| Run | Config | Splits lock | Artefacts | Results |
+|---|---|---|---|---|
+| 100k-session trial | `config/dryrun.yaml` | `data/splits/real_dryrun/` | `artifacts/real_dryrun/` | `results/real_dryrun/` |
+| Full run | `config/full.yaml` | `data/splits/real/` | `artifacts/real/` | `results/real/` |
+| Synthetic fixture | `config/fixture.yaml` | `data/splits/` | `artifacts/` | `results/` |
 
-## 13. Run evaluation (writes results/)
+`real_dryrun/` directories are gitignored. `data/splits/real/splits.lock` and `results/real/` are
+small evidence files and may be committed.
+
+## 12. Run the 100k-session trial first
 ```bash
-otto --config config/full.yaml eval
-cat results/experiment_summary.csv     # now dataset = "real-otto"
-cat results/ablation_results.csv
+make real-dryrun        # checks data/raw/train.jsonl exists, then: otto --config config/dryrun.yaml all
+cat artifacts/real_dryrun/timings.json   # Word2Vec fit time + workers: the first real-data timing
+cat results/real_dryrun/experiment_summary.csv   # dataset = "real-otto"
 ```
-Then fill the README results table from these files.
+Equivalent step by step: `otto --config config/dryrun.yaml split | train | eval`.
+`word2vec_workers` is 1 by default (reproducible, slower). Setting
+`candidates.embedding.workers: 4` in a config is faster but **not reproducible** (ADR-013). Decide
+after reading the measured time in `timings.json`.
+
+## 13. Full run and evaluation
+```bash
+make real-full          # otto --config config/full.yaml all   (writes only the *_real paths above)
+cat results/real/experiment_summary.csv
+cat results/real/ablation_results.csv
+cat data/splits/real/splits.lock        # boundaries, counts, test sha256
+```
+Then fill the README results table from `results/real/`. Tip: if memory is tight, lower
+`data.sample_sessions` in a copy of `config/full.yaml`.
+
+`make clean` removes fixture and dry-run outputs only. `make clean-real` deletes real-data
+outputs and `mlruns/` and asks you to type `DELETE-REAL` first.
+
+### MLflow UI
+Tracking uses a SQLite database (MLflow 3 no longer accepts the old file store):
+```bash
+mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db     # then open http://127.0.0.1:5000
+```
 
 ## 14. Start the API
 ```bash
 otto --config config/full.yaml serve      # http://localhost:8000
-# (fixture model instead: OTTO_CONFIG=config/fixture.yaml make api)
+# (real model instead: OTTO_CONFIG=config/full.yaml make api; fixture: OTTO_CONFIG=config/fixture.yaml)
 ```
 
 ## 15. Run with Docker Compose (API + Prometheus + Grafana)
@@ -138,16 +174,42 @@ curl -X POST localhost:8000/recommend -H 'content-type: application/json' -d '{
 | `kaggle: 401` / forbidden | token not placed/chmod'd; re-do step 8.2; accept the dataset/competition rules on Kaggle once |
 | `/recommend` returns 503 | no artefacts — run `otto --config … train` first; check `GET /ready` detail |
 | `docker compose` can't connect | Docker Desktop not running; open it and wait for "Engine running" |
+| `Segmentation fault` (address `0x580`, in `libomp.dylib`) during LightGBM `Dataset` construction | Several OpenMP runtimes in one process. Run `make check-openmp`; if it reports more than one, run `make fix-openmp`. Details below. Do **not** use `KMP_DUPLICATE_LIB_OK`. |
+| `kaggle` import / auth error | see step 8: the script prints the real exception and the current auth options |
+| `MlflowException … filesystem tracking backend … maintenance mode` | an old `file:./mlruns` URI; the repo now uses `sqlite:///mlruns/mlflow.db` (ADR-012). Do not set `MLFLOW_ALLOW_FILE_STORE` |
 | Out of memory during train | lower `data.sample_sessions` in `config/full.yaml`; or use the Colab notebook (`notebooks/colab_train.ipynb`) for the heavy fit, then copy `artifacts/` back |
 | Port already in use | change `--port`, or stop the other process |
 | `FROZEN TEST SPLIT CHANGED` | the data or split params changed after freezing — intended guard; re-run `split` only if you meant to re-freeze |
 
+## OpenMP troubleshooting (Apple Silicon)
+- **Symptom:** a segmentation fault (address `0x580`) inside `libomp.dylib` while LightGBM builds a
+  `Dataset` (`LGBM_DatasetCreateFromMat`); typically from `make test`, `otto train` or
+  `tests/test_ranker.py`.
+- **Cause (measured):** `faiss-cpu`, `scikit-learn` and LightGBM each use a different
+  `libomp.dylib`, so three OpenMP runtimes are loaded in one Python process. That the extra
+  runtimes cause the **crash** itself is the working diagnosis (a crash report supplied by the
+  owner); the crash has not been reproduced on demand, so "the single runtime prevents it" is
+  **UNVERIFIED**. What is verified: after the fix exactly one runtime is loaded and the tests pass.
+- **Fix:** `brew install libomp`, then `make fix-openmp` (= `scripts/fix_macos_openmp.sh`): each
+  `libomp*.dylib` inside this repo's `.venv` is backed up as `<name>.orig` and replaced by a symlink
+  to Homebrew's libomp. It is idempotent and only touches this repo's `.venv`.
+- **Check:** `make check-openmp` lists the distinct libomp paths loaded in one process (expect 1).
+- **Undo:** `scripts/fix_macos_openmp.sh --undo` restores the `.orig` files. `--dry-run` shows what
+  would change.
+- **Re-run it after any venv reinstall** (`uv venv`, `uv pip install`, `uv sync`): the reinstall
+  puts the bundled copies back.
+- **Fallback if you cannot link:** cap threads. `OTTO_OMP_THREADS=1 make test`, or
+  `runtime.omp_threads: 1` in the config. This is a workaround (slower, single-threaded), off by
+  default.
+
 ## Minimal end-to-end (copy block)
 ```bash
 git clone https://github.com/Gaurang-Verse/otto-recommender-ranking.git && cd otto-recommender-ranking
-uv venv --python 3.11 .venv && source .venv/bin/activate && uv pip install -e ".[dev]"
+uv venv --python 3.11 .venv && source .venv/bin/activate && uv pip install -e ".[dev,data]"
+brew install libomp && make fix-openmp && make check-openmp   # Apple Silicon: one OpenMP runtime
 make all CONFIG=config/fixture.yaml           # prove the pipeline (synthetic)
 # ... download OTTO per step 8, then:
-otto --config config/full.yaml split && otto --config config/full.yaml train && otto --config config/full.yaml eval
+make real-dryrun                              # 100k-session trial -> results/real_dryrun/
+make real-full                                # full run -> results/real/
 docker compose up --build                     # demo + monitoring
 ```
