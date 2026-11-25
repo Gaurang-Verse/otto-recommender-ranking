@@ -8,6 +8,7 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 
+from recommender import runtime
 from recommender.features.build import FEATURE_NAMES
 from recommender.logging import get_logger
 
@@ -42,7 +43,7 @@ class LightGBMRanker:
             colsample_bytree=p.get("colsample_bytree", 0.8),
             reg_lambda=p.get("lambda_l2", 1.0),
             random_state=p.get("seed", 42),
-            n_jobs=p.get("n_jobs", 4),
+            n_jobs=runtime.lightgbm_n_jobs(p.get("n_jobs")),
             verbose=-1,
         )
         fit_kwargs: dict = {"group": group, "eval_at": eval_at}

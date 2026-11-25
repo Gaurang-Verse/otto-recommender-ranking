@@ -2,6 +2,12 @@
 # This file is the single source of truth for run parameters, model names and limits.
 seed: 42
 
+runtime:
+  # Optional OpenMP thread cap (opt-in). null = no cap, library defaults (LightGBM n_jobs 4).
+  # The macOS libomp crash is fixed by `make fix-openmp` (ADR-011); set this only if you cannot.
+  # The env var OTTO_OMP_THREADS overrides it.
+  omp_threads: null
+
 data:
   # Directory layout (relative to repo root)
   raw_dir: data/raw
@@ -55,6 +61,7 @@ ranking:
     colsample_bytree: 0.8
     lambda_l2: 1.0
     eval_at: [20]
+    n_jobs: null             # null = runtime.omp_threads if set, else 4
 
 evaluation:
   k: 20

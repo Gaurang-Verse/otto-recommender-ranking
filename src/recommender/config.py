@@ -13,6 +13,8 @@ from typing import Any
 
 import yaml
 
+from recommender import runtime
+
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     out = copy.deepcopy(base)
@@ -41,6 +43,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
         base = load_config(parent)
         cfg = _deep_merge(base, cfg)
     cfg.pop("extends", None)
+    runtime.configure(cfg)
     return cfg
 
 

@@ -13,9 +13,14 @@ from pathlib import Path
 import faiss
 import numpy as np
 
+from recommender import runtime
+
+runtime.apply_to_faiss(faiss)
+
 
 class FaissItemIndex:
     def __init__(self, dim: int, nlist: int = 0):
+        runtime.apply_to_faiss(faiss)  # picks up runtime.omp_threads after load_config()
         self.dim = dim
         self.nlist = nlist
         self.index: faiss.Index | None = None

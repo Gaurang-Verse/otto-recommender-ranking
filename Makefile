@@ -1,4 +1,4 @@
-.PHONY: help install fixture validate split train eval all api docker-up docker-down lint fmt test audit clean
+.PHONY: help install fixture validate split train eval all api docker-up docker-down lint fmt test audit clean fix-openmp check-openmp real-dryrun real-full clean-real
 
 CONFIG ?= config/fixture.yaml
 PY ?= .venv/bin/python
@@ -18,6 +18,8 @@ help:
 	@echo "  lint fmt    ruff check / ruff format"
 	@echo "  test        run pytest"
 	@echo "  audit       pip-audit dependency scan"
+	@echo "  fix-openmp  macOS arm64: link the venv to ONE Homebrew libomp (re-run after venv reinstall)"
+	@echo "  check-openmp  macOS: list the libomp runtimes loaded in one process (expect 1)"
 
 install:
 	uv venv --python 3.11 .venv
@@ -61,6 +63,12 @@ test:
 
 audit:
 	$(PY) -m pip_audit || true
+
+fix-openmp:
+	scripts/fix_macos_openmp.sh
+
+check-openmp:
+	$(PY) scripts/check_openmp.py
 
 clean:
 	rm -rf artifacts mlruns results/*.json results/*.csv .pytest_cache .ruff_cache
