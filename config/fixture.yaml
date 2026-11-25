@@ -1,0 +1,26 @@
+# Small, fast run used for CI, tests and the synthetic-fixture smoke evaluation.
+# Inherits config/default.yaml; only overrides below.
+extends: config/default.yaml
+
+data:
+  train_jsonl: data/fixtures/sessions.jsonl
+  test_jsonl: data/fixtures/sessions.jsonl
+  sample_sessions: 5000
+
+candidates:
+  embedding:
+    vector_size: 32
+    epochs: 3
+  covisitation:
+    top_k: 30
+
+ranking:
+  lightgbm:
+    n_estimators: 80
+    num_leaves: 31
+
+evaluation:
+  bootstrap_samples: 100
+  # Fixture sessions are short (<=15 events); lower the long-session threshold so the slice is
+  # non-empty for the demo. The real-OTTO config keeps the default of 20.
+  long_session_min_events: 10

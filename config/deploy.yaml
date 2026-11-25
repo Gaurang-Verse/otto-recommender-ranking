@@ -1,0 +1,22 @@
+# Deployment targets, pricing and free-tier limits.
+# These change often — verify before relying on them. See COST.md and docs/DEPLOYMENT.md.
+# Last verified: 2026-11-25.
+# Verified 2026-11-25. Free tiers change; re-verify before deploying.
+targets:
+  render:
+    name: Render (Web Service, Docker)
+    free_tier: "750 instance-hours/month/workspace; spins down after 15 min idle (~1 min cold start); ephemeral filesystem; 100 GB/mo bandwidth."
+    paid_from: "Starter ~$7/mo per service removes spin-down."
+    notes: "Recommended free path for this stateless Docker demo. Verify at render.com/docs/free."
+  huggingface_spaces:
+    name: Hugging Face Spaces (Docker SDK)
+    free_tier: "Docs list CPU Basic (2 vCPU, 16 GB, 50 GB non-persistent) as free, BUT free Docker/CPU-Basic appears PRO-gated for new accounts as of mid-2026 — VERIFY before relying on it."
+    paid_from: "HF PRO ~$9/mo; CPU Upgrade ~$0.03/hr; GPUs hourly."
+    notes: "Confirm your account can create a free Docker Space first. hf.co/pricing."
+  fly_io:
+    name: Fly.io (Machines, Docker)
+    free_tier: "No guaranteed standing free tier now — usage-based; verify."
+    paid_from: "Pay-as-you-go per machine-second."
+    notes: "Verify at fly.io/docs/about/pricing."
+chosen_target: render
+approval_required_before_paid: true

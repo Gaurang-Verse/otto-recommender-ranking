@@ -1,0 +1,73 @@
+# Base configuration. Specific runs (fixture.yaml, full.yaml) override keys here.
+# This file is the single source of truth for run parameters, model names and limits.
+seed: 42
+
+data:
+  # Directory layout (relative to repo root)
+  raw_dir: data/raw
+  processed_dir: data/processed
+  fixtures_dir: data/fixtures
+  splits_dir: data/splits
+  # Raw OTTO jsonl file (user downloads via scripts/fetch_data.py)
+  train_jsonl: data/raw/train.jsonl
+  test_jsonl: data/raw/test.jsonl
+  # Sampling: documented sample of sessions (DECISIONS.md records the choice)
+  sample_sessions: 1_000_000
+  min_session_events: 1
+  # Temporal split boundaries are derived from the data timestamps, not hard-coded.
+  # Fractions of the time span used for each split.
+  val_days: 1
+  test_days: 1
+
+candidates:
+  popularity:
+    top_k: 100
+  covisitation:
+    top_k: 40
+    max_neighbours: 20
+    time_window_s: 86400   # events within 24h count as co-visited
+    recency_halflife_s: 86400
+  embedding:
+    model: item2vec           # item2vec | two_tower (see DECISIONS.md)
+    vector_size: 64
+    window: 5
+    min_count: 1
+    epochs: 5
+    workers: 4
+    sg: 1                      # skip-gram
+    negative: 10
+    top_k: 40
+  faiss:
+    metric: ip                 # inner product on L2-normalised vectors ~ cosine
+    nlist: 0                   # 0 => exact IndexFlatIP (small data); >0 => IVF
+
+ranking:
+  candidate_sources: [popularity, covisitation, embedding]
+  max_candidates_per_session: 120
+  lightgbm:
+    objective: lambdarank
+    metric: ndcg
+    n_estimators: 300
+    learning_rate: 0.05
+    num_leaves: 63
+    min_child_samples: 20
+    subsample: 0.8
+    colsample_bytree: 0.8
+    lambda_l2: 1.0
+    eval_at: [20]
+
+evaluation:
+  k: 20
+  event_types: [clicks, carts, orders]
+  bootstrap_samples: 200
+  cold_start_max_events: 2
+  long_session_min_events: 20
+
+serving:
+  top_n: 20
+  item_store: artifacts/item_store.sqlite
+  artifacts_dir: artifacts
+
+mlflow:
+  experiment_name: otto-recommender
+  tracking_uri: file:./mlruns

@@ -1,0 +1,12 @@
+# Real-OTTO run config. Reads the downloaded jsonl and uses the full parameter set.
+# Adjust sample_sessions after measuring memory/runtime on your machine.
+extends: config/default.yaml
+
+data:
+  train_jsonl: data/raw/train.jsonl
+  test_jsonl: data/raw/test.jsonl
+  sample_sessions: 1_000_000
+  val_days: 1
+  test_days: 1
+
+# default.yaml already carries the full-strength candidate / ranking / evaluation settings.
