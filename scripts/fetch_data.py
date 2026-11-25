@@ -1,7 +1,8 @@
 """Fetch the OTTO dataset from Kaggle. The dataset is NOT redistributed in this repo.
 
-Requires a Kaggle account and API token (``~/.kaggle/kaggle.json`` or ``KAGGLE_USERNAME`` /
-``KAGGLE_KEY`` env vars). See MAC_LOCAL_SETUP_AND_RUN.md. Licence: dataset CC BY 4.0, OTTO code MIT.
+Requires a Kaggle account and API credentials: ``kaggle auth login``, the ``KAGGLE_API_TOKEN``
+env var, a ``~/.kaggle/access_token`` file, or legacy ``~/.kaggle/kaggle.json`` (kaggle CLI >= 1.8.0
+for the new tokens). See MAC_LOCAL_SETUP_AND_RUN.md. Licence: dataset CC BY 4.0, OTTO code MIT.
 
 Two official sources:
   * Competition:  kaggle competitions download -c otto-recommender-system
@@ -16,10 +17,13 @@ Run:  python -I scripts/fetch_data.py --dest data/raw
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
+import os
 import subprocess
 import sys
+from importlib import metadata
 from pathlib import Path
 
 DATASET = "otto/recsys-dataset"
@@ -38,6 +42,51 @@ def sha256(path: Path, limit_bytes: int | None = None) -> str:
     return h.hexdigest()
 
 
+TOKEN_ENV_VARS = ("KAGGLE_API_TOKEN", "KAGGLE_KEY")
+TOKEN_FILE = Path("~/.kaggle/access_token").expanduser()
+
+AUTH_OPTIONS = (
+    "Kaggle credentials, by ONE of (current methods first):\n"
+    "  - kaggle auth login\n"
+    "  - export KAGGLE_API_TOKEN=<token>\n"
+    "  - put the token alone in ~/.kaggle/access_token (chmod 600)\n"
+    "  - legacy: ~/.kaggle/kaggle.json (chmod 600), or KAGGLE_USERNAME + KAGGLE_KEY\n"
+    "The new-style tokens need kaggle CLI >= 1.8.0."
+)
+
+
+def _secrets() -> list[str]:
+    """Credential values that must never appear in output (env vars and the token file)."""
+    values = [os.environ.get(name, "") for name in TOKEN_ENV_VARS]
+    with contextlib.suppress(OSError):
+        values.append(TOKEN_FILE.read_text(encoding="utf-8").strip())
+    return [v for v in values if len(v) >= 4]
+
+
+def redact(text: str) -> str:
+    """Replace any known credential value in ``text`` with ``***``."""
+    for secret in _secrets():
+        text = text.replace(secret, "***")
+    return text
+
+
+def describe_import_failure(exc: BaseException) -> str:
+    """The real exception type and message (credentials redacted), plus a specific hint."""
+    lines = [
+        f"Could not import/initialise the kaggle package: {type(exc).__name__}: {redact(str(exc))}"
+    ]
+    missing = getattr(exc, "name", None) if isinstance(exc, ModuleNotFoundError) else None
+    if missing == "six":
+        lines.append("Hint: a dependency is missing. Run: uv pip install six")
+    elif missing == "kaggle":
+        lines.append("Hint: the kaggle package is not installed. Run: uv pip install kaggle")
+    else:
+        with contextlib.suppress(metadata.PackageNotFoundError):
+            lines.append(f"Installed kaggle version: {metadata.version('kaggle')}")
+        lines.append("If this is an authentication problem, configure " + AUTH_OPTIONS)
+    return "\n".join(lines)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Fetch the OTTO dataset via the Kaggle API.")
     ap.add_argument("--dest", default="data/raw", help="destination directory")
@@ -48,17 +97,9 @@ def main() -> int:
     dest.mkdir(parents=True, exist_ok=True)
 
     try:
-        import kaggle  # noqa: F401  (import validates credentials are configured)
+        import kaggle  # noqa: F401
     except Exception as exc:  # noqa: BLE001
-        print(
-            "Kaggle API not available or not authenticated.\n"
-            "  1) pip install kaggle\n"
-            "  2) create an API token at https://www.kaggle.com/settings -> 'Create New Token'\n"
-            "  3) place kaggle.json at ~/.kaggle/kaggle.json (chmod 600), or set "
-            "KAGGLE_USERNAME/KAGGLE_KEY.\n"
-            f"Original error: {exc}",
-            file=sys.stderr,
-        )
+        print(describe_import_failure(exc), file=sys.stderr)
         return 2
 
     cmd = ["kaggle", "datasets", "download", "-d", DATASET, "-p", str(dest)]

@@ -27,6 +27,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Fetching the OTTO data from Kaggle (scripts/fetch_data.py). kaggle 2.2.5 imports `six` without
+# declaring it as a dependency (observed on the owner's Mac), so it is listed explicitly.
+data = [
+    "kaggle>=1.8",
+    "six",
+]
 dev = [
     "pytest>=8.2",
     "pytest-cov>=5.0",
