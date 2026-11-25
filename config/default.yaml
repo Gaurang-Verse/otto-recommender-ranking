@@ -77,4 +77,4 @@ serving:
 
 mlflow:
   experiment_name: otto-recommender
-  tracking_uri: file:./mlruns
+  tracking_uri: sqlite:///mlruns/mlflow.db

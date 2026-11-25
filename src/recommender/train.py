@@ -84,7 +84,11 @@ def _log_params(cfg: dict, lgb_params: dict, splits: Splits) -> None:
         import mlflow
     except ImportError:
         return
-    mlflow.set_tracking_uri(cfg["mlflow"]["tracking_uri"])
+    from recommender.tracking import ensure_tracking_backend
+
+    tracking_uri = cfg["mlflow"]["tracking_uri"]
+    ensure_tracking_backend(tracking_uri)
+    mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(cfg["mlflow"]["experiment_name"])
     with mlflow.start_run(run_name="train", nested=False):
         mlflow.log_params({f"lgb_{k}": v for k, v in lgb_params.items()})

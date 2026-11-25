@@ -192,7 +192,11 @@ def _log_mlflow(cfg: dict, results: dict) -> None:
     except ImportError:
         log.warning("mlflow_missing")
         return
-    mlflow.set_tracking_uri(cfg["mlflow"]["tracking_uri"])
+    from recommender.tracking import ensure_tracking_backend
+
+    tracking_uri = cfg["mlflow"]["tracking_uri"]
+    ensure_tracking_backend(tracking_uri)
+    mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(cfg["mlflow"]["experiment_name"])
     k = results["k"]
     with mlflow.start_run(run_name=f"eval-{results['dataset']}"):

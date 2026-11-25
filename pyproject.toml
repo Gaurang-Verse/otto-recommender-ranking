@@ -22,7 +22,7 @@ dependencies = [
     "pyyaml>=6.0",
     "structlog>=24.1",
     "prometheus-client>=0.20",
-    "mlflow>=2.14",
+    "mlflow>=3.9",  # sqlite tracking backend (ADR-012): works with SQLAlchemy 2.1 from 3.9
     "orjson>=3.10",
 ]
 
