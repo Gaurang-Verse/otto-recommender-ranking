@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import pickle
+import time
 from pathlib import Path
 
 import numpy as np
@@ -61,6 +62,7 @@ class EmbeddingCandidates:
         self.nlist = nlist
         self.recent_items = recent_items
         self.vectors: dict[int, np.ndarray] = {}
+        self.fit_seconds: float | None = None  # Word2Vec training time, recorded by fit()
         self._index: FaissItemIndex | None = None
 
     def _sessions_as_sentences(self, df: pd.DataFrame) -> list[list[str]]:
@@ -71,12 +73,20 @@ class EmbeddingCandidates:
 
     def fit(self, train_df: pd.DataFrame) -> EmbeddingCandidates:
         sentences = self._sessions_as_sentences(train_df)
+        t0 = time.perf_counter()
         model = Word2Vec(sentences=sentences, **self.params)
+        self.fit_seconds = round(time.perf_counter() - t0, 2)
         aids = np.array([int(t) for t in model.wv.index_to_key], dtype="int64")
         mat = np.vstack([model.wv[str(a)] for a in aids]).astype("float32")
         self.vectors = {int(a): mat[i] for i, a in enumerate(aids)}
         self._index = FaissItemIndex(dim=mat.shape[1], nlist=self.nlist).build(mat, aids)
-        log.info("embedding_fit", items=len(aids), dim=int(mat.shape[1]))
+        log.info(
+            "embedding_fit",
+            items=len(aids),
+            dim=int(mat.shape[1]),
+            workers=self.params["workers"],
+            word2vec_fit_seconds=self.fit_seconds,
+        )
         return self
 
     def _session_vector(self, prefix: list[dict]) -> np.ndarray | None:

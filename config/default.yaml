@@ -39,7 +39,9 @@ candidates:
     window: 5
     min_count: 1
     epochs: 5
-    workers: 4
+    # 1 = deterministic training (same seed -> same vectors). >1 is faster but results are NOT
+    # reproducible run to run (ADR-013). Measured on a 1.6M-event benchmark: 48.8s vs 18.0s.
+    workers: 1
     sg: 1                      # skip-gram
     negative: 10
     top_k: 40

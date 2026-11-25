@@ -8,6 +8,7 @@ features only, the ``+ranker`` ablation rung) and ``ranker_full`` (all features,
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -60,6 +61,21 @@ def fit_and_save(
     )
     ranker_core.save(str(art / "ranker_core.txt"))
     ranker_full.save(str(art / "ranker_full.txt"))
+
+    # Timing evidence lives next to the model, NOT in results/ (results must be byte-identical
+    # across identical runs; a wall-clock time never is).
+    (art / "timings.json").write_text(
+        json.dumps(
+            {
+                "word2vec_fit_seconds": pipeline.emb.fit_seconds,
+                "word2vec_workers": cfg["candidates"]["embedding"]["workers"],
+                "train_sessions": len(set(splits.train)),
+                "train_events": int(len(train_df)),
+            },
+            indent=2,
+        )
+        + "\n"
+    )
 
     log.info(
         "fit_and_save_done",

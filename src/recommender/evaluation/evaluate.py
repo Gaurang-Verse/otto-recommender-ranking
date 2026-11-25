@@ -14,7 +14,6 @@ import csv
 import json
 import platform
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -109,7 +108,6 @@ def evaluate_from_artifacts(
 
     results = {
         "dataset": dataset_label,
-        "generated_at": datetime.now(UTC).isoformat(),
         "k": k,
         "seed": seed,
         "package_version": __version__,
