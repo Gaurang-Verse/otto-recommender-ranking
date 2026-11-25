@@ -35,6 +35,13 @@ mlruns/
 # allow committed split lock
 !data/splits/splits.lock
 
+# Real-OTTO runs write to separate directories (config/full.yaml, config/dryrun.yaml).
+# Tracked as small evidence: data/splits/real/splits.lock and results/real/ (hashes, metrics).
+# Never tracked: the 100k trial outputs, and the real-run artefacts (artifacts/ is ignored above).
+data/splits/real_dryrun/
+results/real_dryrun/
+artifacts/real_dryrun/
+
 # Results: metrics are committed; large dumps are not
 results/*.parquet
 

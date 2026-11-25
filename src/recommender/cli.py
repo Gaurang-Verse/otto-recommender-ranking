@@ -102,7 +102,7 @@ def cmd_eval(args) -> None:
         splits,
         lock_payload,
         artifacts_dir=cfg["serving"]["artifacts_dir"],
-        results_dir="results",
+        results_dir=cfg["evaluation"]["results_dir"],
         dataset_label=_dataset_label(cfg),
         mlflow_log=not args.no_mlflow,
     )

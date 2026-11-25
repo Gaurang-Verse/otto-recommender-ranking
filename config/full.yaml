@@ -8,5 +8,13 @@ data:
   sample_sessions: 1_000_000
   val_days: 1
   test_days: 1
+  splits_dir: data/splits/real
 
 # default.yaml already carries the full-strength candidate / ranking / evaluation settings.
+
+serving:
+  artifacts_dir: artifacts/real
+  item_store: artifacts/real/item_store.sqlite
+
+evaluation:
+  results_dir: results/real

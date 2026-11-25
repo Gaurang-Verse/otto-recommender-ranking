@@ -18,6 +18,10 @@ help:
 	@echo "  lint fmt    ruff check / ruff format"
 	@echo "  test        run pytest"
 	@echo "  audit       pip-audit dependency scan"
+	@echo "  real-dryrun 100k-session trial on real OTTO (needs data/raw/train.jsonl; not part of all/CI)"
+	@echo "  real-full   full real-OTTO run, config/full.yaml (needs data/raw/train.jsonl; not part of all/CI)"
+	@echo "  clean       remove fixture + dry-run outputs (never real-data outputs)"
+	@echo "  clean-real  DELETE real-data outputs and mlruns (asks you to type DELETE-REAL)"
 	@echo "  fix-openmp  macOS arm64: link the venv to ONE Homebrew libomp (re-run after venv reinstall)"
 	@echo "  check-openmp  macOS: list the libomp runtimes loaded in one process (expect 1)"
 
@@ -70,5 +74,28 @@ fix-openmp:
 check-openmp:
 	$(PY) scripts/check_openmp.py
 
+RAW_TRAIN ?= data/raw/train.jsonl
+
+real-dryrun:
+	@test -f $(RAW_TRAIN) || { echo "missing $(RAW_TRAIN): download the OTTO data first (python scripts/fetch_data.py, see MAC_LOCAL_SETUP_AND_RUN.md)"; exit 1; }
+	$(OTTO) --config config/dryrun.yaml all
+
+real-full:
+	@test -f $(RAW_TRAIN) || { echo "missing $(RAW_TRAIN): download the OTTO data first (python scripts/fetch_data.py, see MAC_LOCAL_SETUP_AND_RUN.md)"; exit 1; }
+	$(OTTO) --config config/full.yaml all
+
+# Removes FIXTURE and DRY-RUN outputs only. It never touches artifacts/real, results/real,
+# data/splits/real or mlruns (real-run history): use `make clean-real` for those.
 clean:
-	rm -rf artifacts mlruns results/*.json results/*.csv .pytest_cache .ruff_cache
+	find artifacts -mindepth 1 -maxdepth 1 -not -name real -exec rm -rf {} + 2>/dev/null || true
+	rm -rf results/real_dryrun data/splits/real_dryrun
+	rm -f results/*.json results/*.csv
+	rm -rf .pytest_cache .ruff_cache
+
+# DESTRUCTIVE: deletes real-data outputs and the MLflow history. Asks for a typed word first.
+clean-real:
+	@printf "This deletes artifacts/real, results/real, data/splits/real and mlruns/.\nType DELETE-REAL to continue: "; \
+	read answer; \
+	if [ "$$answer" = "DELETE-REAL" ]; then \
+		rm -rf artifacts/real results/real data/splits/real mlruns && echo "deleted"; \
+	else echo "aborted, nothing deleted"; exit 1; fi

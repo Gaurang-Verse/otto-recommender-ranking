@@ -117,6 +117,7 @@ def evaluate_from_artifacts(
             "boundaries": lock_payload.get("boundaries"),
             "test_sha256": lock_payload.get("hashes", {}).get("test_sha256"),
         },
+        "sample_sessions": cfg["data"]["sample_sessions"],
         "n_test_eval_sessions": len(test_pairs),
         "ladder": LADDER,
         "metrics": rung_metrics,

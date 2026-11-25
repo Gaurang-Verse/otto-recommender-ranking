@@ -1,0 +1,13 @@
+# 100k-session TRIAL on real OTTO data. Outputs are kept apart from the fixture and the full run.
+extends: config/full.yaml
+
+data:
+  sample_sessions: 100_000
+  splits_dir: data/splits/real_dryrun
+
+serving:
+  artifacts_dir: artifacts/real_dryrun
+  item_store: artifacts/real_dryrun/item_store.sqlite
+
+evaluation:
+  results_dir: results/real_dryrun

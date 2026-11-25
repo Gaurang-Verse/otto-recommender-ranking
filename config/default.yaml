@@ -68,6 +68,7 @@ ranking:
 evaluation:
   k: 20
   event_types: [clicks, carts, orders]
+  results_dir: results
   bootstrap_samples: 200
   cold_start_max_events: 2
   long_session_min_events: 20
