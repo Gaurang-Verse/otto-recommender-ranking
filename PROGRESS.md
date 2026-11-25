@@ -3,13 +3,15 @@
 Dated status. "Verified" = implemented **and** tests/commands run successfully. "UNVERIFIED" =
 not run or not observed.
 
-## 2026-11-25 — Mac (Apple Silicon) session: publication verified, local fixes uncommitted
+## 2026-11-25 — Mac (Apple Silicon) session: fixes published, CI green
 
-### GitHub publication (verified this session with `gh` and `git ls-remote`)
-- `origin/main` is `fb29f3b` (11 commits). The CI run for that commit is completed with
-  conclusion **success**.
-- Everything below this line is **local, uncommitted work** on top of `fb29f3b` until the owner
-  approves a commit.
+### GitHub publication (verified with `gh` and `git ls-remote`)
+- `origin/main` is `e00a761` with **18 commits** (the 11 earlier ones plus the seven fix commits of
+  this session).
+- GitHub Actions run **45711316723** completed with conclusion **success** on Linux for that
+  commit (lint, format check, tests and the non-blocking dependency audit). The CI log does not
+  print a test count, so none is stated for CI; 59 tests passed locally on the Mac.
+- The previous published head was `fb29f3b` (CI success as well).
 
 ### Verified on the MacBook Air (macOS arm64, Python 3.11.9)
 - **Tests:** `make test` → 59 passed. `ruff check` and `ruff format --check` on
@@ -67,26 +69,30 @@ and linted but **not built**; no deployment is claimed.
 - **That the single OpenMP runtime prevents the crash.** The crash was never reproduced on demand,
   so there is no control. What is verified: one runtime loaded, tests pass.
 - **Docker on the Mac** (`docker compose up`): not run.
-- **Any real-OTTO run:** no real data downloaded; the real-data cost of `workers=1` is unmeasured.
-  README results stay `_pending_`.
+- **Any real-OTTO run:** none has been run. The real data file `data/raw/otto-recsys-train.jsonl`
+  and a `data/raw/train.jsonl` symlink to it exist locally and are gitignored (not committed, not
+  read by this session); the real-data cost of `workers=1` is unmeasured. README results stay
+  `_pending_`.
 - **ADR-002's assumption** that the OTTO file is time-ordered (and `scripts/validate_data.py` does
   not test it yet).
 - **Deployment:** none.
-- **Reproducibility on another platform** (Linux/CI) is unmeasured; the `+ ranker` regression
-  thresholds on Linux CI have not been run against these numbers.
+- **Byte-identical results on another platform** (Linux) are unmeasured: CI runs the tests (the
+  regression gate and the docs-numbers check passed there) but not `make all`.
 
-### Possible later change (not done)
+### Possible later changes (not done)
+- **Node.js 20 deprecation:** the CI run shows an annotation that `actions/checkout@v4` and
+  `astral-sh/setup-uv@v3` target Node.js 20 and are forced onto Node.js 24. Bump both actions. The
+  workflow file has not been changed.
 - **CI ignores `uv.lock`:** the workflow installs with `uv pip install -e ".[dev]"`, so it resolves
   the newest allowed versions rather than the locked ones. Installing from the lock would make CI
   match local runs. `tests/test_tracking.py` means CI now exercises MLflow.
 
 ## Blockers / needs owner action
-1. **Approve a commit** of the local changes (a seven-commit plan is proposed in the final report).
-2. **Download the OTTO dataset** (Kaggle), then `make real-dryrun` (100k trial, records the Word2Vec
+1. **Run `make real-dryrun`** on the local real data (100k trial, records the Word2Vec
    time) and `make real-full`; decide the real-data `workers` setting from that measurement.
-3. **Verify `docker compose up`** on the Mac.
-4. **Approve a free-tier deployment** before any hosted demo is created.
+2. **Verify `docker compose up`** on the Mac.
+3. **Approve a free-tier deployment** before any hosted demo is created.
 
 ## Next milestone
-Commit and push the local fixes → run the 100k dry run on real OTTO → fill the README results table
+Run the 100k dry run on real OTTO → fill the README results table
 from `results/real/` → deploy a demo to a free tier after approval.
