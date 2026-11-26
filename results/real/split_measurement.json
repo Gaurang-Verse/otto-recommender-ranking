@@ -1,0 +1,38 @@
+{
+  "file_name": "otto-recsys-train.jsonl",
+  "p1_prefix": {
+    "events": 5227653,
+    "guard": "SplitError: the train split would be empty: the sample's session start times cover only 0.25 days, so every session falls in the validation or test window (val_days=1, test_days=1). A prefix of a time-ordered file is a short time window; use data.sample_mode: stride (data.session_stride) so the sample spans the whole period.",
+    "sessions": 100000,
+    "split_without_guard": {
+      "test": 100000,
+      "test_boundary_ts": 1659240311757,
+      "train": 0,
+      "val": 0,
+      "val_boundary_ts": 1659153911757
+    },
+    "start_span_days": 0.254
+  },
+  "p2_stride": {
+    "events": 1671572,
+    "session_stride": 129,
+    "sessions": 99999,
+    "split_counts": {
+      "test": 2177,
+      "train": 95995,
+      "val": 1827
+    },
+    "start_span_days": 27.999,
+    "test_boundary_ts": 1661637532285,
+    "train_events_after_clipping": 1537197,
+    "train_events_at_or_after_test_boundary": 56315,
+    "train_events_at_or_after_val_boundary": 102359,
+    "train_session_events": 1639556,
+    "train_sessions_after_clipping": 95995,
+    "train_sessions_with_event_at_or_after_test_boundary": 8218,
+    "train_sessions_with_event_at_or_after_val_boundary": 13325,
+    "val_boundary_ts": 1661551132285
+  },
+  "test_days": 1,
+  "val_days": 1
+}

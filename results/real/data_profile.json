@@ -1,0 +1,115 @@
+{
+  "file_bytes": 11307535945,
+  "file_name": "otto-recsys-train.jsonl",
+  "first_100k": {
+    "session_id_max": 99999,
+    "session_id_min": 0,
+    "sessions": 100000,
+    "span_days": 0.254,
+    "start_max_iso": "2022-08-01T04:05:11Z",
+    "start_max_ts": 1659326711757,
+    "start_min_iso": "2022-07-31T22:00:00Z",
+    "start_min_ts": 1659304800025,
+    "start_times_non_decreasing": true
+  },
+  "longest_spot_checked_session_days": 27.548,
+  "scope": "Verified by 10 byte-offset spot checks and the first 100,000 sessions. NOT a full scan of the file.",
+  "spot_check_start_times_non_decreasing": true,
+  "spot_checks": [
+    {
+      "first_event_iso": "2022-07-31T22:00:00Z",
+      "first_event_ts": 1659304800025,
+      "last_event_iso": "2022-08-28T11:09:43Z",
+      "last_event_ts": 1661684983707,
+      "n_events": 276,
+      "percent": 0,
+      "session": 0
+    },
+    {
+      "first_event_iso": "2022-08-01T11:22:33Z",
+      "first_event_ts": 1659352953558,
+      "last_event_iso": "2022-08-21T12:32:57Z",
+      "last_event_ts": 1661085177173,
+      "n_events": 16,
+      "percent": 10,
+      "session": 489965
+    },
+    {
+      "first_event_iso": "2022-08-01T20:09:45Z",
+      "first_event_ts": 1659384585574,
+      "last_event_iso": "2022-08-08T13:45:05Z",
+      "last_event_ts": 1659966305221,
+      "n_events": 6,
+      "percent": 20,
+      "session": 1141389
+    },
+    {
+      "first_event_iso": "2022-08-02T17:52:22Z",
+      "first_event_ts": 1659462742402,
+      "last_event_iso": "2022-08-27T12:23:58Z",
+      "last_event_ts": 1661603038359,
+      "n_events": 15,
+      "percent": 30,
+      "session": 1914898
+    },
+    {
+      "first_event_iso": "2022-08-03T19:07:10Z",
+      "first_event_ts": 1659553630358,
+      "last_event_iso": "2022-08-06T21:45:56Z",
+      "last_event_ts": 1659822356589,
+      "n_events": 15,
+      "percent": 40,
+      "session": 2867943
+    },
+    {
+      "first_event_iso": "2022-08-05T13:28:53Z",
+      "first_event_ts": 1659706133400,
+      "last_event_iso": "2022-08-05T13:32:52Z",
+      "last_event_ts": 1659706372710,
+      "n_events": 2,
+      "percent": 50,
+      "session": 4000429
+    },
+    {
+      "first_event_iso": "2022-08-07T18:23:52Z",
+      "first_event_ts": 1659896632595,
+      "last_event_iso": "2022-08-07T20:09:26Z",
+      "last_event_ts": 1659902966841,
+      "n_events": 3,
+      "percent": 60,
+      "session": 5239430
+    },
+    {
+      "first_event_iso": "2022-08-11T05:10:47Z",
+      "first_event_ts": 1660194647349,
+      "last_event_iso": "2022-08-12T06:08:51Z",
+      "last_event_ts": 1660284531876,
+      "n_events": 6,
+      "percent": 70,
+      "session": 6718585
+    },
+    {
+      "first_event_iso": "2022-08-14T17:51:55Z",
+      "first_event_ts": 1660499515443,
+      "last_event_iso": "2022-08-25T09:18:02Z",
+      "last_event_ts": 1661419082350,
+      "n_events": 3,
+      "percent": 80,
+      "session": 8513556
+    },
+    {
+      "first_event_iso": "2022-08-20T10:24:02Z",
+      "first_event_ts": 1660991042821,
+      "last_event_iso": "2022-08-24T18:07:13Z",
+      "last_event_ts": 1661364433629,
+      "n_events": 2,
+      "percent": 90,
+      "session": 10529858
+    }
+  ],
+  "suggested_session_stride": {
+    "about_100k_sessions": 129,
+    "about_1m_sessions": 13
+  },
+  "total_sessions": 12899779
+}
