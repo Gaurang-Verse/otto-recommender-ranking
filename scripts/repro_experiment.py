@@ -14,6 +14,7 @@ import contextlib
 import csv
 import io
 import json
+import os
 import shutil
 import sys
 import time
@@ -26,6 +27,8 @@ def main() -> int:
     ap.add_argument("--workers", type=int, required=True, help="Word2Vec workers")
     ap.add_argument("--n-jobs", type=int, default=None, help="LightGBM n_jobs (default: config)")
     ap.add_argument("--out", required=True, help="scratch output directory (recreated)")
+    ap.add_argument("--variant", help="variant name; with --record, appends a record for it")
+    ap.add_argument("--record", help="append a pipeline_run record to this jsonl file")
     args = ap.parse_args()
 
     out = Path(args.out).resolve()
@@ -62,6 +65,20 @@ def main() -> int:
             {"label": args.label, "train_rows": rows, "wall_s": round(wall, 1), "recall": recall}
         )
     )
+    if args.record:
+        record = {
+            "kind": "pipeline_run",
+            "variant": args.variant or args.label,
+            "run": args.label,
+            "workers": args.workers,
+            "n_jobs": args.n_jobs,
+            "pythonhashseed": os.environ.get("PYTHONHASHSEED", "random"),
+            "train_rows": rows,
+            "recall_at_20_weighted": recall,
+            "wall_seconds": round(wall, 1),
+        }
+        with Path(args.record).open("a") as fh:
+            fh.write(json.dumps(record, sort_keys=True) + "\n")
     return 0
 
 
