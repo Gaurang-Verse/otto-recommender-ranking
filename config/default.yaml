@@ -17,8 +17,13 @@ data:
   # Raw OTTO jsonl file (user downloads via scripts/fetch_data.py)
   train_jsonl: data/raw/train.jsonl
   test_jsonl: data/raw/test.jsonl
-  # Sampling: documented sample of sessions (DECISIONS.md records the choice)
-  sample_sessions: 1_000_000
+  # Sampling (ADR-002, ADR-016). "prefix" = the first sample_sessions sessions in file order: only
+  # for the synthetic fixture. On OTTO a prefix is a SHORT TIME WINDOW (the first 100k sessions
+  # start within ~6 hours) and cannot be split by day: use "stride" there.
+  sample_mode: prefix        # prefix | stride
+  sample_sessions: 1_000_000 # used by prefix mode only (ignored in stride mode)
+  # stride mode keeps a session iff session_id % session_stride == 0 (spans the whole period).
+  session_stride: null
   min_session_events: 1
   # Temporal split boundaries are derived from the data timestamps, not hard-coded.
   # Fractions of the time span used for each split.

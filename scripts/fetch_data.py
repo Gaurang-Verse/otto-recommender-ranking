@@ -8,10 +8,13 @@ Two official sources:
   * Competition:  kaggle competitions download -c otto-recommender-system
   * Ready-to-use jsonl dataset:  kaggle datasets download -d otto/recsys-dataset
 
-This script uses the ready-to-use jsonl dataset and verifies a checksum if one is recorded in
-``config/data_checksums.json`` (populated on first successful fetch).
+This script uses the ready-to-use jsonl dataset and, by default, downloads ONLY the train file
+(``otto-recsys-train.jsonl``, about 11 GB) instead of the whole dataset (``--file all`` fetches
+everything). After an unzipped download it creates the symlink ``data/raw/train.jsonl`` pointing at
+it, because the configs read ``data/raw/train.jsonl``. A partial checksum of the downloaded file is
+recorded in ``config/data_checksums.json`` for provenance.
 
-Run:  python -I scripts/fetch_data.py --dest data/raw
+Run:  python -I scripts/fetch_data.py --dest data/raw --unzip
 """
 
 from __future__ import annotations
@@ -27,6 +30,8 @@ from importlib import metadata
 from pathlib import Path
 
 DATASET = "otto/recsys-dataset"
+DEFAULT_FILE = "otto-recsys-train.jsonl"
+TRAIN_LINK = "train.jsonl"
 CHECKSUM_FILE = Path("config/data_checksums.json")
 
 
@@ -87,9 +92,33 @@ def describe_import_failure(exc: BaseException) -> str:
     return "\n".join(lines)
 
 
+def build_command(dest: Path, file: str, unzip: bool) -> list[str]:
+    """The kaggle CLI command: one file by default, the whole dataset for ``file == "all"``."""
+    cmd = ["kaggle", "datasets", "download", "-d", DATASET, "-p", str(dest)]
+    if file != "all":
+        cmd += ["-f", file]
+    if unzip:
+        cmd.append("--unzip")
+    return cmd
+
+
+def ensure_train_symlink(dest: Path, file: str) -> str:
+    """Create ``dest/train.jsonl`` -> ``file`` if it is missing; never replace anything."""
+    target, link = dest / file, dest / TRAIN_LINK
+    if link.is_symlink() or link.exists():
+        return f"{link} already exists; left unchanged"
+    if file == "all" or not target.exists():
+        return f"{target} not found (not unzipped yet?); no symlink created"
+    link.symlink_to(file)  # relative target, so the directory can be moved
+    return f"created symlink {link} -> {file}"
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Fetch the OTTO dataset via the Kaggle API.")
+    ap = argparse.ArgumentParser(description="Fetch the OTTO train file via the Kaggle API.")
     ap.add_argument("--dest", default="data/raw", help="destination directory")
+    ap.add_argument(
+        "--file", default=DEFAULT_FILE, help="file to download, or 'all' (default: %(default)s)"
+    )
     ap.add_argument("--unzip", action="store_true", help="unzip after download")
     args = ap.parse_args()
 
@@ -102,19 +131,19 @@ def main() -> int:
         print(describe_import_failure(exc), file=sys.stderr)
         return 2
 
-    cmd = ["kaggle", "datasets", "download", "-d", DATASET, "-p", str(dest)]
-    if args.unzip:
-        cmd.append("--unzip")
+    cmd = build_command(dest, args.file, args.unzip)
     print("Running:", " ".join(cmd))
     rc = subprocess.call(cmd)  # noqa: S603 — fixed command, no shell
     if rc != 0:
         print("Kaggle download failed. See the message above.", file=sys.stderr)
         return rc
 
-    # Record a partial checksum of each downloaded file for provenance.
+    print(ensure_train_symlink(dest, args.file))
+
+    # Record a partial checksum of each downloaded file for provenance (not of the symlink).
     checksums = {}
     for f in sorted(dest.glob("*")):
-        if f.is_file():
+        if f.is_file() and not f.is_symlink():
             checksums[f.name] = {
                 "sha256_first_64mb": sha256(f, 64 << 20),
                 "bytes": f.stat().st_size,

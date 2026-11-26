@@ -45,7 +45,9 @@ def test_io_roundtrip(tmp_path):
 
 
 def test_temporal_split_no_leakage():
-    df = generate_fixture(n_sessions=1000, seed=3)
+    df = generate_fixture(
+        n_sessions=1800, seed=3
+    )  # >3 days of start times, required by the split guard
     sp = temporal_split(df, val_days=1, test_days=1)
     starts = df.groupby("session")["ts"].min()
     # every test session starts at/after the test boundary; every train session before val boundary
@@ -57,7 +59,9 @@ def test_temporal_split_no_leakage():
 
 
 def test_lock_detects_tampering(tmp_path):
-    df = generate_fixture(n_sessions=800, seed=4)
+    df = generate_fixture(
+        n_sessions=1800, seed=4
+    )  # >3 days of start times, required by the split guard
     sp = temporal_split(df, 1, 1)
     lock = tmp_path / "splits.lock"
     freeze_splits(sp, lock, "config/fixture.yaml", 42)
@@ -68,7 +72,9 @@ def test_lock_detects_tampering(tmp_path):
 
 
 def test_eval_pairs_hide_suffix():
-    df = generate_fixture(n_sessions=300, seed=5)
+    df = generate_fixture(
+        n_sessions=1800, seed=5
+    )  # >3 days of start times, required by the split guard
     sp = temporal_split(df, 1, 1)
     pairs = make_eval_pairs(df, sp.test)
     for pair in pairs.values():

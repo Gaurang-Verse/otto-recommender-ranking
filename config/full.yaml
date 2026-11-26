@@ -1,11 +1,15 @@
 # Real-OTTO run config. Reads the downloaded jsonl and uses the full parameter set.
-# Adjust sample_sessions after measuring memory/runtime on your machine.
+# The sample is a session-id stride over the whole file (see ADR-016), not a prefix.
 extends: config/default.yaml
 
 data:
   train_jsonl: data/raw/train.jsonl
   test_jsonl: data/raw/test.jsonl
-  sample_sessions: 1_000_000
+  sample_mode: stride
+  # Stride for about 1,000,000 sessions: total sessions / 1e6, from results/real/data_profile.json.
+  # UNTESTED until the 100k dry run measures time and memory.
+  session_stride: 13
+  sample_sessions: null      # ignored in stride mode
   val_days: 1
   test_days: 1
   splits_dir: data/splits/real

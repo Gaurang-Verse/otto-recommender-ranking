@@ -62,5 +62,17 @@ def test_real_configs_are_labelled_real_otto(path):
     assert _dataset_label(SYNTHETIC) == "synthetic-fixture"
 
 
-def test_dryrun_samples_100k_sessions():
-    assert load_config("config/dryrun.yaml")["data"]["sample_sessions"] == 100_000
+def test_real_configs_use_stride_sampling():
+    for path in REAL_CONFIGS:
+        data = load_config(path)["data"]
+        assert data["sample_mode"] == "stride" and data["session_stride"] >= 2, path
+    # The dry run keeps about 1/129 of the sessions, the full run about 1/13.
+    assert (
+        load_config("config/dryrun.yaml")["data"]["session_stride"]
+        > load_config("config/full.yaml")["data"]["session_stride"]
+    )
+
+
+def test_fixture_and_default_keep_prefix_sampling():
+    for path in ("config/default.yaml", "config/fixture.yaml"):
+        assert load_config(path)["data"]["sample_mode"] == "prefix", path

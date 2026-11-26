@@ -2,7 +2,10 @@
 extends: config/full.yaml
 
 data:
-  sample_sessions: 100_000
+  sample_mode: stride
+  # Stride for about 100,000 sessions: total sessions / 1e5, from results/real/data_profile.json.
+  session_stride: 129
+  sample_sessions: null      # ignored in stride mode
   splits_dir: data/splits/real_dryrun
 
 serving:

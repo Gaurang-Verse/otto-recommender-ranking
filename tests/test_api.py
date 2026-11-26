@@ -18,7 +18,9 @@ from recommender.train import fit_and_save
 @pytest.fixture(scope="module")
 def client(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("api_artifacts")
-    df = generate_fixture(n_sessions=1200, n_items=300, seed=11)
+    df = generate_fixture(
+        n_sessions=1800, n_items=300, seed=11
+    )  # >3 days of start times, required by the split guard
     cfg = load_config("config/fixture.yaml")
     cfg = copy.deepcopy(cfg)
     cfg["_config_name"] = "config/fixture.yaml"

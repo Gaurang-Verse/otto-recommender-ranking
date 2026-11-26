@@ -1,6 +1,6 @@
 dataset,rung,recall@20_weighted,recall@20_clicks,recall@20_carts,recall@20_orders,mrr@20_clicks,mrr@20_carts,mrr@20_orders
 synthetic-fixture,popularity,0.162942,0.183827,0.177515,0.152174,0.273399,0.097744,0.076894
 synthetic-fixture,covisitation,0.346691,0.332615,0.349112,0.347826,0.272901,0.09244,0.082392
-synthetic-fixture,covis+emb,0.350867,0.362803,0.39645,0.326087,0.265052,0.091909,0.071496
-synthetic-fixture,+ranker,0.466417,0.421563,0.414201,0.5,0.278367,0.127453,0.087681
-synthetic-fixture,+extra_features,0.483633,0.433962,0.467456,0.5,0.28356,0.141971,0.106884
+synthetic-fixture,covis+emb,0.362028,0.361725,0.390533,0.347826,0.267342,0.087578,0.07743
+synthetic-fixture,+ranker,0.472119,0.425337,0.431953,0.5,0.279992,0.132435,0.110087
+synthetic-fixture,+extra_features,0.502997,0.437736,0.443787,0.543478,0.288291,0.136131,0.123445

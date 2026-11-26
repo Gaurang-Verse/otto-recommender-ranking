@@ -42,7 +42,13 @@ def _dataset_label(cfg: dict) -> str:
 
 def _load_data(cfg: dict) -> pd.DataFrame:
     path = cfg["data"]["train_jsonl"]
-    return read_sessions_jsonl(path, max_sessions=cfg["data"]["sample_sessions"])
+    d = cfg["data"]
+    return read_sessions_jsonl(
+        path,
+        max_sessions=d.get("sample_sessions"),
+        sample_mode=d.get("sample_mode", "prefix"),
+        session_stride=d.get("session_stride"),
+    )
 
 
 def cmd_fixture(args) -> None:

@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from recommender.candidates.pipeline import CandidatePipeline
-from recommender.data.split import Splits, make_eval_pairs
+from recommender.data.split import Splits, make_eval_pairs, train_events
 from recommender.features.build import CORE_FEATURE_IDX, CORE_FEATURES, FEATURE_NAMES
 from recommender.logging import get_logger
 from recommender.ranking.dataset import build_dataset
@@ -34,7 +34,9 @@ def fit_and_save(
     seed = cfg.get("seed", 42)
     art = Path(artifacts_dir)
     art.mkdir(parents=True, exist_ok=True)
-    train_df = df[df["session"].isin(set(splits.train))]
+    # Only train sessions' events BEFORE the validation boundary may fit anything (ADR-017).
+    # Val and test sessions are never used for fitting.
+    train_df = train_events(df, splits)
 
     # Stage 1
     pipeline = CandidatePipeline.fit(train_df, cfg)
@@ -44,7 +46,7 @@ def fit_and_save(
     ItemStore.build(train_df, cfg["serving"]["item_store"])
 
     # Ranking datasets
-    train_pairs = make_eval_pairs(df, splits.train)
+    train_pairs = make_eval_pairs(train_df, splits.train)  # clipped; <2 events -> skipped
     val_pairs = make_eval_pairs(df, splits.val)
     train_ds = build_dataset(train_pairs, pipeline, training=True)
     val_ds = build_dataset(val_pairs, pipeline, training=False)

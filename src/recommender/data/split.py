@@ -1,13 +1,21 @@
 """Temporal, leakage-safe splitting and a frozen ``splits.lock``.
 
 Sessions are assigned **whole** to train / validation / test by their *start* timestamp, so no
-future session leaks into training. Within each eval session we later build a (prefix, held-out)
-pair, feeding the prefix and scoring predictions against the hidden suffix (OTTO-style
-next-item prediction).
+future *session* is a training session. That alone is NOT enough on data with long-lived sessions
+(OTTO sessions can run for weeks): a train session that starts before the validation boundary can
+still have events after it. Training therefore uses ``train_events``: only events of train sessions
+with ``ts < val_boundary_ts`` (ADR-017). Validation and test sessions are used for evaluation only.
+Within each eval session we later build a (prefix, held-out) pair, feeding the prefix and scoring
+predictions against the hidden suffix (OTTO-style next-item prediction).
 
 ``splits.lock`` records the split boundaries, per-split session counts and a SHA-256 hash of the
 sorted test (and validation) session ids. The test split is frozen **before** any model tuning;
-``verify_lock`` fails loudly if the test membership ever changes.
+``verify_lock`` fails loudly if the test membership ever changes. Clipping training events does not
+change session membership, so it does not affect the lock.
+
+Safety checks in ``temporal_split``: a sample whose session start times do not span more than
+``val_days + test_days + 1`` days cannot be split (for example a prefix of the OTTO file), and an
+empty train split is an error.
 """
 
 from __future__ import annotations
@@ -24,6 +32,11 @@ from recommender.logging import get_logger
 log = get_logger(__name__)
 
 _DAY_MS = 86_400_000
+MIN_EVAL_SESSIONS_WARN = 1_000
+
+
+class SplitError(ValueError):
+    """The sample cannot be split into a usable train/validation/test set."""
 
 
 @dataclass
@@ -46,6 +59,12 @@ def temporal_split(df: pd.DataFrame, val_days: int = 1, test_days: int = 1) -> S
     """Assign sessions to train/val/test by start time using day-sized tail windows."""
     starts = _session_start(df)
     t_max = int(starts.max())
+    span_days = (t_max - int(starts.min())) / _DAY_MS
+    needed = val_days + test_days + 1
+    hint = (
+        "A prefix of a time-ordered file is a short time window; use data.sample_mode: stride "
+        "(data.session_stride) so the sample spans the whole period."
+    )
     test_boundary = t_max - test_days * _DAY_MS
     val_boundary = test_boundary - val_days * _DAY_MS
 
@@ -59,6 +78,17 @@ def temporal_split(df: pd.DataFrame, val_days: int = 1, test_days: int = 1) -> S
         else:
             train.append(int(sid))
 
+    if not train:
+        raise SplitError(
+            f"the train split would be empty: the sample's session start times cover only "
+            f"{span_days:.2f} days, so every session falls in the validation or test window "
+            f"(val_days={val_days}, test_days={test_days}). {hint}"
+        )
+    if span_days <= needed:
+        raise SplitError(
+            f"the sample's session start times cover {span_days:.2f} days and cannot be split: "
+            f"val_days={val_days} and test_days={test_days} need more than {needed} days. {hint}"
+        )
     splits = Splits(
         train=sorted(train),
         val=sorted(val),
@@ -69,7 +99,26 @@ def temporal_split(df: pd.DataFrame, val_days: int = 1, test_days: int = 1) -> S
     log.info(
         "temporal_split", **splits.counts(), val_boundary=val_boundary, test_boundary=test_boundary
     )
+    for name, ids in (("val", splits.val), ("test", splits.test)):
+        if len(ids) < MIN_EVAL_SESSIONS_WARN:
+            log.warning(
+                "small_eval_split",
+                split=name,
+                sessions=len(ids),
+                note=f"fewer than {MIN_EVAL_SESSIONS_WARN} sessions: metrics will be noisy",
+            )
     return splits
+
+
+def train_events(df: pd.DataFrame, splits: Splits) -> pd.DataFrame:
+    """Events that may be used to FIT anything: train sessions' events before the val boundary.
+
+    Session membership is unchanged; this only drops the events of long-lived train sessions that
+    happen at or after ``val_boundary_ts`` (the validation period), which would otherwise leak
+    future behaviour into candidate generators, features, the item store and ranker pairs.
+    """
+    mask = df["session"].isin(set(splits.train)) & (df["ts"] < splits.val_boundary_ts)
+    return df[mask]
 
 
 def _hash_ids(ids: list[int]) -> str:
