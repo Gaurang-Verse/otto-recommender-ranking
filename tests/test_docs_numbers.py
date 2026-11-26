@@ -23,12 +23,18 @@ check = _load("check_docs_numbers")
 render = _load("render_eval_tables")
 
 
+def _all(r):
+    return render.render(
+        *render.load(r), repro=render.load_repro(r), evidence=render.load_evidence(r)
+    )
+
+
 def test_docs_numbers_match_results(capsys):
     assert check.main([]) == 0, capsys.readouterr().out
 
 
 def test_checker_detects_a_wrong_ladder_number(tmp_path):
-    for name in ("EVAL.md", "PROGRESS.md", "README.md", "FAILURES.md"):
+    for name in ("EVAL.md", "PROGRESS.md", "README.md", "FAILURES.md", "DECISIONS.md"):
         text = Path(name).read_text()
         if name == "EVAL.md":
             text = text.replace("| popularity | 0.163 |", "| popularity | 0.999 |", 1)
@@ -37,7 +43,7 @@ def test_checker_detects_a_wrong_ladder_number(tmp_path):
 
 
 def test_checker_detects_hand_typed_number(tmp_path):
-    for name in ("EVAL.md", "PROGRESS.md", "README.md", "FAILURES.md"):
+    for name in ("EVAL.md", "PROGRESS.md", "README.md", "FAILURES.md", "DECISIONS.md"):
         text = Path(name).read_text()
         if name == "FAILURES.md":
             text += "\nWe measured 0.123456 somewhere.\n"
@@ -47,12 +53,12 @@ def test_checker_detects_hand_typed_number(tmp_path):
 
 def test_renderer_is_deterministic():
     r = Path("results")
-    a = render.render(*render.load(r), repro=render.load_repro(r))
-    b = render.render(*render.load(r), repro=render.load_repro(r))
+    a = _all(r)
+    b = _all(r)
     assert a == b
 
 
 @pytest.mark.parametrize("section", render.SECTIONS)
 def test_every_section_renders(section):
     r = Path("results")
-    assert render.render(*render.load(r), repro=render.load_repro(r))[section].strip()
+    assert _all(r)[section].strip()

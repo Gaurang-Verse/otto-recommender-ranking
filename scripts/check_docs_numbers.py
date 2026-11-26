@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_eval_tables as R  # noqa: E402
 
-DOCS = ["EVAL.md", "PROGRESS.md"]
+DOCS = ["EVAL.md", "PROGRESS.md", "FAILURES.md", "DECISIONS.md"]
 UNGENERATED_DOCS = ["EVAL.md", "PROGRESS.md", "README.md", "FAILURES.md"]
 DECIMAL = re.compile(r"(?<![\w.])-?0\.\d{3,}\b")
 
@@ -72,7 +72,13 @@ def main(argv: list[str] | None = None) -> int:
     root, results_dir = Path(args.root), Path(args.results_dir)
 
     metrics, ablation, summary = R.load(results_dir)
-    rendered = R.render(metrics, ablation, summary, repro=R.load_repro(results_dir))
+    rendered = R.render(
+        metrics,
+        ablation,
+        summary,
+        repro=R.load_repro(results_dir),
+        evidence=R.load_evidence(results_dir),
+    )
     problems = check_ladder((root / "EVAL.md").read_text(), summary, ablation)
 
     for name in DOCS:

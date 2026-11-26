@@ -53,7 +53,7 @@
 > checked by `scripts/check_docs_numbers.py` (also a pytest). Do not edit them by hand.
 
 <!-- BEGIN:generated split -->
-Dataset label: `synthetic-fixture`. Split: train 3928 / val 533 / test 539 sessions (505 evaluable test sessions); `sample_sessions` = 5000; seed 42.
+Dataset label: `synthetic-fixture`. Split: train 3928 / val 533 / test 539 sessions (505 evaluable test sessions); sampling `prefix`, 5000 sessions and 39756 events used; seed 42.
 <!-- END:generated split -->
 
 <!-- BEGIN:generated provenance -->
@@ -65,6 +65,12 @@ versions in `uv.lock`. They differ from the earlier numbers in this file (which 
 a Linux sandbox) because **the earlier numbers were not reproducible**: see
 [Reproducibility](#reproducibility).
 
+**The fixture numbers published in the previous revision of this file are superseded again:**
+training used to include events of train sessions that happen after the validation boundary, and
+it now clips them (ADR-017, [FAILURES.md](FAILURES.md)). The fixture's sessions are short, so the
+split membership (and `splits.lock`) is unchanged, but the fitted models and therefore the numbers
+below changed. The effect on real data is not measured.
+
 ### Ablation ladder (weighted Recall@20 and per-type Recall@20)
 
 <!-- BEGIN:generated ladder -->
@@ -72,9 +78,9 @@ a Linux sandbox) because **the earlier numbers were not reproducible**: see
 |---|---|---|---|---|---|
 | popularity | 0.163 | 0.184 | 0.178 | 0.152 | — |
 | + co-visitation | 0.347 | 0.333 | 0.349 | 0.348 | +0.184 |
-| + embeddings | 0.351 | 0.363 | 0.396 | 0.326 | +0.004 |
-| + ranker | 0.466 | 0.422 | 0.414 | 0.500 | +0.116 |
-| + extra features | 0.484 | 0.434 | 0.467 | 0.500 | +0.017 |
+| + embeddings | 0.362 | 0.362 | 0.391 | 0.348 | +0.015 |
+| + ranker | 0.472 | 0.425 | 0.432 | 0.500 | +0.110 |
+| + extra features | 0.503 | 0.438 | 0.444 | 0.543 | +0.031 |
 <!-- END:generated ladder -->
 
 ### Observations (generated from the tables; not a significance test)
@@ -82,19 +88,19 @@ a Linux sandbox) because **the earlier numbers were not reproducible**: see
 <!-- BEGIN:generated observations -->
 - Largest weighted step: popularity → + co-visitation (+0.184).
 - popularity → + co-visitation: weighted +0.184; per-type 95% CIs are disjoint for at least one event type.
-- + co-visitation → + embeddings: weighted +0.004; per-type 95% CIs overlap for all three event types.
-- + embeddings → + ranker: weighted +0.116; per-type 95% CIs are disjoint for at least one event type.
-- + ranker → + extra features: weighted +0.017; per-type 95% CIs overlap for all three event types.
-- cold-start slice (n=137) weighted Recall@20 0.565 is above the full test set (0.484) for the same model.
-- long-session slice (n=221) weighted Recall@20 0.465 is below the full test set (0.484) for the same model.
+- + co-visitation → + embeddings: weighted +0.015; per-type 95% CIs overlap for all three event types.
+- + embeddings → + ranker: weighted +0.110; per-type 95% CIs are disjoint for at least one event type.
+- + ranker → + extra features: weighted +0.031; per-type 95% CIs overlap for all three event types.
+- cold-start slice (n=137) weighted Recall@20 0.466 is below the full test set (0.503) for the same model.
+- long-session slice (n=221) weighted Recall@20 0.522 is above the full test set (0.503) for the same model.
 - CI overlap is a rough screen, not a significance test; this is one synthetic dataset and one seed.
 <!-- END:generated observations -->
 
 **How to read this.** The data is synthetic, a single seed and a single split, with few labelled
 sessions per event type (see the `n sessions` row of the confidence-interval table), so the
 intervals are wide. The `+ ranker` versus
-`+ extra features` gap is small relative to those intervals and its **sign has flipped between
-runs** when training was not reproducible (see below), so **no claim is made that either is
+`+ extra features` gap is small relative to those intervals and its **sign depends on a training
+setting** (the Word2Vec worker count, see Reproducibility), so **no claim is made that either is
 better**. The same caution applies to every rung: these numbers show that the pipeline runs and
 that each stage produces sensible output, not how the stages rank on real data.
 
@@ -105,9 +111,9 @@ that each stage produces sensible output, not how the stages rank on real data.
 |---|---|---|---|
 | popularity | 0.273 | 0.098 | 0.077 |
 | + co-visitation | 0.273 | 0.092 | 0.082 |
-| + embeddings | 0.265 | 0.092 | 0.071 |
-| + ranker | 0.278 | 0.127 | 0.088 |
-| + extra features | 0.284 | 0.142 | 0.107 |
+| + embeddings | 0.267 | 0.088 | 0.077 |
+| + ranker | 0.280 | 0.132 | 0.110 |
+| + extra features | 0.288 | 0.136 | 0.123 |
 <!-- END:generated mrr -->
 
 ### Bootstrap 95% confidence intervals
@@ -117,9 +123,9 @@ that each stage produces sensible output, not how the stages rank on real data.
 |---|---|---|---|
 | popularity | 0.184 [0.166, 0.199] | 0.178 [0.133, 0.232] | 0.152 [0.043, 0.244] |
 | + co-visitation | 0.333 [0.313, 0.354] | 0.349 [0.275, 0.411] | 0.348 [0.245, 0.496] |
-| + embeddings | 0.363 [0.345, 0.385] | 0.396 [0.308, 0.458] | 0.326 [0.231, 0.462] |
-| + ranker | 0.422 [0.402, 0.449] | 0.414 [0.345, 0.493] | 0.500 [0.368, 0.628] |
-| + extra features | 0.434 [0.416, 0.461] | 0.467 [0.396, 0.544] | 0.500 [0.379, 0.649] |
+| + embeddings | 0.362 [0.341, 0.383] | 0.391 [0.300, 0.458] | 0.348 [0.245, 0.496] |
+| + ranker | 0.425 [0.404, 0.457] | 0.432 [0.355, 0.507] | 0.500 [0.375, 0.627] |
+| + extra features | 0.438 [0.417, 0.467] | 0.444 [0.372, 0.522] | 0.543 [0.416, 0.670] |
 | n sessions with a label | 496 | 146 | 44 |
 <!-- END:generated ci -->
 
@@ -128,8 +134,8 @@ that each stage produces sensible output, not how the stages rank on real data.
 <!-- BEGIN:generated slices -->
 | Slice (full model) | n sessions | Recall@20 (weighted) | clicks | carts | orders |
 |---|---|---|---|---|---|
-| cold-start | 137 | 0.565 | 0.452 | 0.400 | 0.667 |
-| long-session | 221 | 0.465 | 0.442 | 0.505 | 0.448 |
+| cold-start | 137 | 0.466 | 0.462 | 0.400 | 0.500 |
+| long-session | 221 | 0.522 | 0.452 | 0.484 | 0.552 |
 <!-- END:generated slices -->
 
 The slices are small and synthetic. No conclusion about cold-start or long-session behaviour on
@@ -142,13 +148,21 @@ test set on this fixture.
 | Replay (SIMULATION, not an online experiment) | Value |
 |---|---|
 | Simulated A/B: popularity (n=256) mean reward | 0.082 |
-| Simulated A/B: ranker (n=249) mean reward | 0.151 |
-| Simulated A/B lift, 95% CI | +0.069 [0.042, 0.095] |
+| Simulated A/B: ranker (n=249) mean reward | 0.149 |
+| Simulated A/B lift, 95% CI | +0.067 [0.042, 0.093] |
 | IPS replay value estimate (assumed popularity logging policy) | 0.026 |
-| IPS matched sessions | 96 of 505 |
+| IPS matched sessions | 98 of 505 |
 <!-- END:generated replay -->
 
 Both are offline simulations on synthetic data, not an online experiment (see above).
+
+## Sampling and split safety on real data
+Real-data runs use a stride sample over the whole period (ADR-016) and train only on events before
+the validation boundary (ADR-017). A stride-k sample keeps about 1/k of the sessions, so its signals
+are sparser than a dense window and **its metrics are not comparable with leaderboard numbers**.
+`metrics.json` records `sample.sample_mode`, `session_stride`, `sessions` and `events` actually used.
+Evidence for why a prefix sample cannot be used: `results/real/data_profile.json` and
+`results/real/split_measurement.json` (see [FAILURES.md](FAILURES.md)).
 
 ## Reproducibility
 
@@ -159,23 +173,25 @@ Both are offline simulations on synthetic data, not an online experiment (see ab
 - **Cause of the earlier non-reproducibility (measured):** gensim `Word2Vec` with `workers>1`.
   Row counts and the embedding-dependent rungs changed from run to run on the same seed.
   With `workers=1` they are identical, regardless of `PYTHONHASHSEED` or LightGBM `n_jobs`.
-  This was not minor: the table below shows `train_rows`, the `+ ranker` and
-  `+ extra features` scores and the ordering of those two rungs all changing between runs.
+  This was not minor: the table below shows `train_rows` and the `+ ranker` and `+ extra features`
+  scores changing between runs, and the order of those two rungs depending on the worker count.
 
 <!-- BEGIN:generated repro -->
 | Variant | Runs | train_rows per run | + ranker (weighted) per run | + extra features (weighted) per run | Identical across runs (train_rows and all 5 rungs, 6 decimals) |
 |---|---|---|---|---|---|
-| A: workers=4 (previous default) | 3 | 309,361 / 309,286 / 308,890 | 0.477 / 0.492 / 0.504 | 0.440 / 0.450 / 0.495 | no |
-| B: workers=1 | 3 | 309,300 / 309,300 / 309,300 | 0.466 / 0.466 / 0.466 | 0.484 / 0.484 / 0.484 | **yes** |
-| C: workers=1, fixed PYTHONHASHSEED | 3 | 309,300 / 309,300 / 309,300 | 0.466 / 0.466 / 0.466 | 0.484 / 0.484 / 0.484 | **yes** |
-| D: workers=1, LightGBM n_jobs=1 | 3 | 309,300 / 309,300 / 309,300 | 0.466 / 0.466 / 0.466 | 0.484 / 0.484 / 0.484 | **yes** |
-| E: workers=4, crc32 hash | 2 | 309,377 / 309,626 | 0.485 / 0.461 | 0.501 / 0.501 | no |
+| A: workers=4 (previous default) | 3 | 308,687 / 309,032 / 309,038 | 0.506 / 0.486 / 0.483 | 0.489 / 0.449 / 0.472 | no |
+| B: workers=1 | 3 | 309,244 / 309,244 / 309,244 | 0.472 / 0.472 / 0.472 | 0.503 / 0.503 / 0.503 | **yes** |
+| C: workers=1, fixed PYTHONHASHSEED | 3 | 309,244 / 309,244 / 309,244 | 0.472 / 0.472 / 0.472 | 0.503 / 0.503 / 0.503 | **yes** |
+| D: workers=1, LightGBM n_jobs=1 | 3 | 309,244 / 309,244 / 309,244 | 0.472 / 0.472 / 0.472 | 0.503 / 0.503 / 0.503 | **yes** |
+
+The + ranker rung scored above the + extra features rung in 3 of 3 runs with workers=4 and in 0 of 9 runs with workers=1: the order of those two rungs depends on a training setting, not only on the data.
 
 Word2Vec fit time on a synthetic benchmark of 1,600,810 events: 48.8 s at workers=1 versus 18.0 s at workers=4 (2.7x slower).
 <!-- END:generated repro -->
 
   Source: `results/repro_experiment.jsonl`, produced with `scripts/repro_experiment.py` and
-  `scripts/bench_word2vec.py` (manual experiments, not part of `make all`).
+  `scripts/bench_word2vec.py` (manual experiments, not part of `make all`). The pipeline runs were
+  re-measured after the ADR-017 fix, so they match the ladder above.
 - **Default is now `workers: 1`** in `config/default.yaml` (so real-data runs inherit it). A config
   may set `workers > 1` for speed, but then results are not reproducible run to run (ADR-013).
   The real-data speed cost is **UNVERIFIED** until a real dry run measures it:

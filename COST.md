@@ -5,8 +5,8 @@ them** (last checked 2026-11-25). Model names, prices and free-tier limits live 
 
 ## Local (MacBook Air M4, 16 GB)
 - Development, data validation, fixture experiments, feature engineering, API, Docker, tests, Git:
-  **$0** (local). The documented 1M-session sample is designed to fit in 16 GB; adjust
-  `data.sample_sessions` after measuring.
+  **$0** (local). Whether the roughly 1M-session stride sample fits in 16 GB is **UNVERIFIED**
+  until the 100k dry run measures time and memory; raise `data.session_stride` to shrink it.
 
 ## Google Colab (optional, GPU)
 - Only if a workload needs GPU/memory beyond the Mac (e.g. large item2vec or a future two-tower).

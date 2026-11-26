@@ -9,19 +9,38 @@ Short ADR-style entries: choice · alternatives · reason.
 - **Reason:** CC BY 4.0 is confirmed by Papers with Code and the P1 brief; redistribution is
   avoided per ENGINEERING_STANDARDS §1.4. Provenance checksums recorded on fetch.
 
-## ADR-002 — Documented sample size
-- **Choice:** Default `sample_sessions: 1_000_000` (configurable in `config/`), taken in file
-  order (OTTO files are time-ordered → deterministic, time-consistent sample).
+## ADR-002 — Documented sample size and file order
+- **Choice (amended by ADR-016):** the sample is configurable in `config/`. The original default,
+  the first `sample_sessions: 1_000_000` sessions in file order, is **only valid for the synthetic
+  fixture**; on OTTO it is wrong (see below), so the real-data configs use stride sampling.
 - **Alternatives:** full 12.9M sessions (memory/runtime heavy on a 16 GB Mac); random sample
-  (breaks temporal ordering).
-- **Reason:** 1M sessions fits the brief; adjust only after measuring memory/runtime. File-order
-  sampling preserves the temporal split's validity.
-- **ASSUMPTION (not a fact; UNVERIFIED):** that the OTTO jsonl is time-ordered, so that "the first
-  N sessions in file order" is a time-consistent sample. It has not been checked against the real
-  file. `scripts/validate_data.py` is meant to be run on the real file, but **today it does not
-  test time ordering** (it checks schema, nulls, duplicates, ranges and event types only), so
-  running it would not verify this. If the file is not time-ordered the sample is not
-  time-consistent and the temporal split's boundaries would be computed on a biased subset.
+  (breaks temporal ordering); a prefix (a short time window, rejected on OTTO).
+- **Verified, with limits:** the OTTO file is ordered by **session start time**. Evidence
+  (`results/real/data_profile.json`, produced by `scripts/profile_otto_order.py`): 10 byte-offset
+  spot checks plus the first 100,000 sessions. This is **NOT a full scan** of the file.
+
+<!-- BEGIN:generated profile -->
+| Position in file | Session id | First event (UTC) | Last event (UTC) | Events |
+|---|---|---|---|---|
+| 0% | 0 | 2022-07-31T22:00:00Z | 2022-08-28T11:09:43Z | 276 |
+| 10% | 489965 | 2022-08-01T11:22:33Z | 2022-08-21T12:32:57Z | 16 |
+| 20% | 1141389 | 2022-08-01T20:09:45Z | 2022-08-08T13:45:05Z | 6 |
+| 30% | 1914898 | 2022-08-02T17:52:22Z | 2022-08-27T12:23:58Z | 15 |
+| 40% | 2867943 | 2022-08-03T19:07:10Z | 2022-08-06T21:45:56Z | 15 |
+| 50% | 4000429 | 2022-08-05T13:28:53Z | 2022-08-05T13:32:52Z | 2 |
+| 60% | 5239430 | 2022-08-07T18:23:52Z | 2022-08-07T20:09:26Z | 3 |
+| 70% | 6718585 | 2022-08-11T05:10:47Z | 2022-08-12T06:08:51Z | 6 |
+| 80% | 8513556 | 2022-08-14T17:51:55Z | 2022-08-25T09:18:02Z | 3 |
+| 90% | 10529858 | 2022-08-20T10:24:02Z | 2022-08-24T18:07:13Z | 2 |
+
+Verified by 10 byte-offset spot checks and the first 100,000 sessions. NOT a full scan of the file. Spot-check session start times non-decreasing: True. First 100,000 sessions: start times 2022-07-31T22:00:00Z to 2022-08-01T04:05:11Z (0.254 days), non-decreasing: True. Total sessions (lines): 12,899,779; suggested strides: 129 (about 100,000 sessions), 13 (about 1,000,000 sessions).
+<!-- END:generated profile -->
+
+- **Consequence:** because sessions are long-lived and the file is ordered by start time, a
+  *prefix* of N sessions is a short time window and must not be used on OTTO. `read_sessions_jsonl`
+  and `temporal_split` say so (ADR-016).
+- **Still unverified:** that the order holds across the whole file (only samples were checked).
+  `scripts/validate_data.py` does not test ordering; the profile script is the evidence.
 
 ## ADR-003 — Temporal split, not random
 - **Choice:** Assign whole sessions to train/val/test by session **start time**; freeze the test
@@ -132,7 +151,7 @@ Short ADR-style entries: choice · alternatives · reason.
 
 ## ADR-013 — Deterministic item2vec training; speed trade-off
 - **Context:** the same seed gave different training-row counts and different embedding-dependent
-  metrics on every run (`train_rows` 309,361 / 309,286 / 308,890 in one set of runs).
+  metrics on every run (the `train_rows` of runs A1 to A3 differ; see the table in EVAL.md).
 - **Measured cause:** gensim `Word2Vec` `workers>1`. With `workers=1`, three runs and three
   `PYTHONHASHSEED` values gave identical `train_rows` and identical metrics, and LightGBM
   `n_jobs=1` versus the default 4 made no difference. Evidence: `results/repro_experiment.jsonl`.
@@ -171,4 +190,59 @@ Short ADR-style entries: choice · alternatives · reason.
 - **`make clean`** removes fixture and dry-run outputs only; `make clean-real` deletes real-data
   outputs and `mlruns/` after a typed confirmation (`DELETE-REAL`). `make real-dryrun` and
   `make real-full` check that `data/raw/train.jsonl` exists and are not part of `make all` or CI.
+
+## ADR-016 — Stride sampling for real OTTO data
+- **Context:** the first 100k sessions of the file are not a usable sample:
+
+<!-- BEGIN:generated sampling_p1 -->
+First 100,000 sessions (5,227,653 events): session start times span 0.254 days. With 1-day validation and 1-day test tails the split would be train 0 / val 0 / test 100,000. `temporal_split` now refuses it: `SplitError: the train split would be empty: the sample's session start times cover only 0.25 days, so every session falls in the validation or test window (val_days=1, test_days=1). A prefix of a time-ordered file is a short time window; use data.sample_mode: stride (data.session_stride) so the sample spans the whole period.`
+<!-- END:generated sampling_p1 -->
+
+- **Choice:** `data.sample_mode: prefix | stride` (default `prefix`, so the fixture is unchanged)
+  and `data.session_stride: k`. Stride mode keeps a session iff `session_id % k == 0`: deterministic
+  and spanning the whole period. The reader works on bytes, takes the session id from the start of
+  each line without JSON-parsing it and parses only kept lines with orjson; it logs sessions and
+  events kept, lines scanned and seconds. `config/dryrun.yaml` uses stride 129 (about 100,000
+  sessions), `config/full.yaml` stride 13 (about 1,000,000 sessions), both from the line count in
+  `results/real/data_profile.json`. **The full-run stride is UNTESTED until the 100k dry run
+  measures time and memory.**
+- **Safety:** `temporal_split` raises `SplitError` if the train split would be empty or if the
+  sample's start-time span is not larger than `val_days + test_days + 1` days (and says to use
+  stride mode); it warns when validation or test has fewer than 1,000 sessions.
+- **Trade-off:** a stride-k sample keeps about 1/k of the sessions, so co-visitation, popularity
+  and item2vec signals are **sparser than a dense time window**, and the metrics are **not
+  comparable with leaderboard numbers**. Each kept session keeps all its events.
+- **Recorded:** `metrics.json` has `sample.sample_mode`, `session_stride`, `sessions` and `events`
+  actually used.
+- **UNVERIFIED:** reader time and memory on the full file (nothing but the 100k stride was
+  measured); whether session ids are spread evenly in time.
+
+## ADR-017 — Clip training events at the validation boundary
+- **Context:** sessions are assigned whole by start time, but OTTO sessions are long-lived, so a
+  train session can have events after the boundaries. Before the fix all of them entered training:
+
+<!-- BEGIN:generated leakage_p2 -->
+| Stride sample (session id % 129 == 0) | Value |
+|---|---|
+| Sessions / events | 99,999 / 1,671,572 |
+| Start-time span | 27.999 days |
+| Split (train / val / test sessions) | 95,995 / 1,827 / 2,177 |
+| Events of train sessions before the fix | 1,639,556 |
+| ... with ts >= val boundary | 102,359 (6.243%) |
+| ... with ts >= test boundary | 56,315 (3.435%) |
+| Train sessions with an event >= val boundary | 13,325 of 95,995 |
+| Train sessions with an event >= test boundary | 8,218 of 95,995 |
+| Train events after clipping (ADR-017) | 1,537,197 |
+<!-- END:generated leakage_p2 -->
+
+- **Choice:** `train_events(df, splits)` in `data/split.py` returns the events of train sessions
+  with `ts < val_boundary_ts`. It is used for every fit: popularity, co-visitation and item2vec
+  candidates, features, ranker training pairs (sessions with fewer than 2 events after clipping are
+  skipped) and the item store. Validation and test sessions are never used to fit; validation is
+  used only to early-stop the LightGBM rankers.
+- **Session membership is unchanged**, so `splits.lock` still verifies without re-freezing
+  (tested on the fixture).
+- **Consequence:** the fixture results changed; the earlier fixture numbers are superseded (EVAL.md).
+- **UNVERIFIED:** the effect on real-data metrics (not run). Validation sessions' labels may include
+  events after the test boundary; this only affects early stopping, not the test split.
 

@@ -75,23 +75,37 @@ cat results/experiment_summary.csv       # labelled "synthetic-fixture"
    The new-style tokens need **kaggle CLI >= 1.8.0**. If `import kaggle` fails with
    `No module named 'six'`: `uv pip install six` (observed with kaggle 2.2.5, which imports `six`
    without declaring it). `scripts/fetch_data.py` prints the real exception and these options.
-3. Fetch the ready-to-use jsonl dataset:
+3. Fetch the ready-to-use jsonl dataset. By default this downloads **only the train file**
+   (`otto-recsys-train.jsonl`, large) and creates the symlink `data/raw/train.jsonl` to it
+   (`--file all` fetches the whole dataset):
    ```bash
    python -I scripts/fetch_data.py --dest data/raw --unzip
    ```
    (Alternative source — the competition files: `kaggle competitions download -c otto-recommender-system`.)
 
 ## 9. Place the dataset in the correct directory
-The fetch script downloads into `data/raw/`. You need a `data/raw/train.jsonl` (and optionally
-`test.jsonl`). If the archive produced differently-named files, move/rename so that
-`config/full.yaml`'s `data.train_jsonl: data/raw/train.jsonl` points at the sessions file. **Do not
-commit `data/raw/` — it is gitignored.**
-
-## 10. Validate the dataset
+The configs read `data/raw/train.jsonl`. If the download left `data/raw/otto-recsys-train.jsonl`
+and the fetch script did not create the link, create it yourself:
 ```bash
-python -I scripts/validate_data.py --path data/raw/train.jsonl --sample 100000
-# expect: VALIDATION OK  with session/event/item counts
+ln -s otto-recsys-train.jsonl data/raw/train.jsonl    # run inside data/raw/, or use full paths
+ls -l data/raw/                                       # train.jsonl -> otto-recsys-train.jsonl
 ```
+**Do not commit `data/raw/`: it is gitignored.**
+
+## 10. Validate and profile the dataset
+```bash
+python -I scripts/validate_data.py --path data/raw/train.jsonl --sample 100000   # schema check only (first 100,000 sessions); time order and the split are measured by profile_otto_order.py and measure_split_leakage.py
+# expect: VALIDATION OK  with session/event/item counts
+python -I scripts/profile_otto_order.py --path data/raw/train.jsonl --count-lines
+# writes results/real/data_profile.json: 10 spot checks of start/end times, the start-time range of
+# the first 100k sessions, a non-decreasing flag, the session count and the suggested strides.
+# It stores only ids, timestamps and counts. It reads the whole file once to count lines.
+```
+The profile is the evidence that the file is ordered by session start time (spot checks and the
+first 100k sessions only, **not a full scan**) and why the real-data configs use **stride**
+sampling: a prefix of the file spans only a few hours and cannot be split into train/val/test.
+`scripts/measure_split_leakage.py --path data/raw/train.jsonl` (read-only, writes no lock) records
+the evidence in `results/real/split_measurement.json`.
 
 ## 11. Real-data runs: where the outputs go
 Real runs write to their **own** directories, so they can never overwrite the synthetic-fixture
@@ -113,6 +127,9 @@ cat artifacts/real_dryrun/timings.json   # Word2Vec fit time + workers: the firs
 cat results/real_dryrun/experiment_summary.csv   # dataset = "real-otto"
 ```
 Equivalent step by step: `otto --config config/dryrun.yaml split | train | eval`.
+The dry run reads the whole file once (stride 129 keeps a session iff `session_id % 129 == 0`,
+about 100,000 sessions spread over the whole period); `data.sample_mode: stride` is set in
+`config/dryrun.yaml`. The log shows sessions and events kept, lines scanned and seconds.
 `word2vec_workers` is 1 by default (reproducible, slower). Setting
 `candidates.embedding.workers: 4` in a config is faster but **not reproducible** (ADR-013). Decide
 after reading the measured time in `timings.json`.
@@ -124,8 +141,8 @@ cat results/real/experiment_summary.csv
 cat results/real/ablation_results.csv
 cat data/splits/real/splits.lock        # boundaries, counts, test sha256
 ```
-Then fill the README results table from `results/real/`. Tip: if memory is tight, lower
-`data.sample_sessions` in a copy of `config/full.yaml`.
+Then fill the README results table from `results/real/`. Tip: if memory is tight, raise
+`data.session_stride` in a copy of `config/full.yaml` (a larger stride keeps fewer sessions).
 
 `make clean` removes fixture and dry-run outputs only. `make clean-real` deletes real-data
 outputs and `mlruns/` and asks you to type `DELETE-REAL` first.
@@ -177,8 +194,9 @@ curl -X POST localhost:8000/recommend -H 'content-type: application/json' -d '{
 | `Segmentation fault` (address `0x580`, in `libomp.dylib`) during LightGBM `Dataset` construction | Several OpenMP runtimes in one process. Run `make check-openmp`; if it reports more than one, run `make fix-openmp`. Details below. Do **not** use `KMP_DUPLICATE_LIB_OK`. |
 | `kaggle` import / auth error | see step 8: the script prints the real exception and the current auth options |
 | `MlflowException … filesystem tracking backend … maintenance mode` | an old `file:./mlruns` URI; the repo now uses `sqlite:///mlruns/mlflow.db` (ADR-012). Do not set `MLFLOW_ALLOW_FILE_STORE` |
-| Out of memory during train | lower `data.sample_sessions` in `config/full.yaml`; or use the Colab notebook (`notebooks/colab_train.ipynb`) for the heavy fit, then copy `artifacts/` back |
+| Out of memory during train | raise `data.session_stride` in a copy of `config/full.yaml` (fewer sessions); or use the Colab notebook (`notebooks/colab_train.ipynb`) for the heavy fit, then copy `artifacts/` back |
 | Port already in use | change `--port`, or stop the other process |
+| `SplitError: the train split would be empty …` / `… cannot be split` | the sample covers too few days (a prefix of the real file spans hours): use `data.sample_mode: stride` with `data.session_stride` (see steps 10 and 12) |
 | `FROZEN TEST SPLIT CHANGED` | the data or split params changed after freezing — intended guard; re-run `split` only if you meant to re-freeze |
 
 ## OpenMP troubleshooting (Apple Silicon)

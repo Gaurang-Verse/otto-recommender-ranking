@@ -42,6 +42,9 @@ SECTIONS = (
     "replay",
     "provenance",
     "repro",
+    "profile",
+    "sampling_p1",
+    "leakage_p2",
 )
 BLOCK = re.compile(
     r"(<!-- BEGIN:generated (?P<name>\w+) -->\n)(?P<body>.*?)(<!-- END:generated (?P=name) -->)",
@@ -60,6 +63,16 @@ def load_repro(results_dir: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+def load_evidence(results_dir: Path) -> dict:
+    """Real-data evidence files (counts and timestamps only); absent ones are simply skipped."""
+    out = {}
+    for key, name in (("profile", "data_profile.json"), ("measurement", "split_measurement.json")):
+        path = results_dir / "real" / name
+        if path.exists():
+            out[key] = json.loads(path.read_text())
+    return out
+
+
 def load(results_dir: Path) -> tuple[dict, list[dict], list[dict]]:
     metrics = json.loads((results_dir / "metrics.json").read_text())
     with (results_dir / "ablation_results.csv").open() as fh:
@@ -76,7 +89,11 @@ def _table(header: list[str], rows: list[list[str]]) -> str:
 
 
 def render(
-    metrics: dict, ablation: list[dict], summary: list[dict], repro: list[dict] | None = None
+    metrics: dict,
+    ablation: list[dict],
+    summary: list[dict],
+    repro: list[dict] | None = None,
+    evidence: dict | None = None,
 ) -> dict[str, str]:
     for a, s in zip(ablation, summary, strict=True):
         assert a["rung"] == s["rung"] and a["recall@20_weighted"] == s["recall@20_weighted"], (
@@ -87,10 +104,13 @@ def render(
     out: dict[str, str] = {}
 
     c = metrics["split"]["counts"]
+    sm = metrics["sample"]
     out["split"] = (
         f"Dataset label: `{metrics['dataset']}`. Split: train {c['train']} / val {c['val']} / "
         f"test {c['test']} sessions ({metrics['n_test_eval_sessions']} evaluable test sessions); "
-        f"`sample_sessions` = {metrics['sample_sessions']}; seed {metrics['seed']}."
+        f"sampling `{sm['sample_mode']}`"
+        + (f" (stride {sm['session_stride']})" if sm["session_stride"] else "")
+        + f", {sm['sessions']} sessions and {sm['events']} events used; seed {metrics['seed']}."
     )
 
     rows = []
@@ -217,6 +237,90 @@ def render(
     )
     if repro:
         out["repro"] = _render_repro(repro)
+    if evidence:
+        out.update(_render_evidence(evidence))
+    return out
+
+
+def _render_evidence(ev: dict) -> dict[str, str]:
+    out: dict[str, str] = {}
+    pr = ev.get("profile")
+    if pr:
+        h = pr["first_100k"]
+        rows = [
+            [
+                f"{sp['percent']}%",
+                str(sp["session"]),
+                sp["first_event_iso"],
+                sp["last_event_iso"],
+                str(sp["n_events"]),
+            ]
+            for sp in pr["spot_checks"]
+        ]
+        text = _table(
+            ["Position in file", "Session id", "First event (UTC)", "Last event (UTC)", "Events"],
+            rows,
+        )
+        text += (
+            f"\n\n{pr['scope']} Spot-check session start times non-decreasing: "
+            f"{pr['spot_check_start_times_non_decreasing']}. First {h['sessions']:,} sessions: "
+            f"start times {h['start_min_iso']} to {h['start_max_iso']} ({h['span_days']} days), "
+            f"non-decreasing: {h['start_times_non_decreasing']}."
+        )
+        if "total_sessions" in pr:
+            st = pr["suggested_session_stride"]
+            text += (
+                f" Total sessions (lines): {pr['total_sessions']:,}; suggested strides: "
+                f"{st['about_100k_sessions']} (about 100,000 sessions), "
+                f"{st['about_1m_sessions']} (about 1,000,000 sessions)."
+            )
+        out["profile"] = text
+    m = ev.get("measurement")
+    if m:
+        p1, p2 = m["p1_prefix"], m["p2_stride"]
+        g = p1["split_without_guard"]
+        out["sampling_p1"] = (
+            f"First {p1['sessions']:,} sessions ({p1['events']:,} events): session start times span "
+            f"{p1['start_span_days']} days. With {m['val_days']}-day validation and "
+            f"{m['test_days']}-day test tails the split would be train {g['train']:,} / val "
+            f"{g['val']:,} / test {g['test']:,}. `temporal_split` now refuses it: "
+            f"`{p1['guard']}`"
+        )
+        n = p2["train_session_events"]
+        out["leakage_p2"] = _table(
+            [f"Stride sample (session id % {p2['session_stride']} == 0)", "Value"],
+            [
+                ["Sessions / events", f"{p2['sessions']:,} / {p2['events']:,}"],
+                ["Start-time span", f"{p2['start_span_days']} days"],
+                [
+                    "Split (train / val / test sessions)",
+                    f"{p2['split_counts']['train']:,} / {p2['split_counts']['val']:,} / "
+                    f"{p2['split_counts']['test']:,}",
+                ],
+                ["Events of train sessions before the fix", f"{n:,}"],
+                [
+                    "... with ts >= val boundary",
+                    f"{p2['train_events_at_or_after_val_boundary']:,} "
+                    f"({100 * p2['train_events_at_or_after_val_boundary'] / n:.3f}%)",
+                ],
+                [
+                    "... with ts >= test boundary",
+                    f"{p2['train_events_at_or_after_test_boundary']:,} "
+                    f"({100 * p2['train_events_at_or_after_test_boundary'] / n:.3f}%)",
+                ],
+                [
+                    "Train sessions with an event >= val boundary",
+                    f"{p2['train_sessions_with_event_at_or_after_val_boundary']:,} of "
+                    f"{p2['split_counts']['train']:,}",
+                ],
+                [
+                    "Train sessions with an event >= test boundary",
+                    f"{p2['train_sessions_with_event_at_or_after_test_boundary']:,} of "
+                    f"{p2['split_counts']['train']:,}",
+                ],
+                ["Train events after clipping (ADR-017)", f"{p2['train_events_after_clipping']:,}"],
+            ],
+        )
     return out
 
 
@@ -250,6 +354,19 @@ def _render_repro(records: list[dict]) -> str:
             "Identical across runs (train_rows and all 5 rungs, 6 decimals)",
         ],
         rows,
+    )
+    parts = []
+    for w in sorted({r["workers"] for r in runs}, reverse=True):
+        group = [r for r in runs if r["workers"] == w]
+        above = sum(
+            r["recall_at_20_weighted"]["+ranker"] > r["recall_at_20_weighted"]["+extra_features"]
+            for r in group
+        )
+        parts.append(f"{above} of {len(group)} runs with workers={w}")
+    text += (
+        "\n\nThe + ranker rung scored above the + extra features rung in "
+        + " and in ".join(parts)
+        + ": the order of those two rungs depends on a training setting, not only on the data."
     )
     bench = {
         r["workers"]: sum(r["fit_seconds"]) / len(r["fit_seconds"])
@@ -296,7 +413,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     results_dir = Path(args.results_dir)
-    rendered = render(*load(results_dir), repro=load_repro(results_dir))
+    rendered = render(
+        *load(results_dir), repro=load_repro(results_dir), evidence=load_evidence(results_dir)
+    )
 
     if args.write or args.check:
         bad = 0
